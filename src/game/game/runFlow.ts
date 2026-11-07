@@ -13,9 +13,11 @@ import {
   rollDraftOptions,
 } from "../endlessDraft"
 import {
+  applyEndlessEvolution,
   applyEndlessMutation,
   ENDLESS_MUTATIONS,
   type EndlessMutationId,
+  isEndlessEvolutionId,
   isEndlessMutationId,
 } from "../endlessMutations"
 import { gainEndlessXp, openLevelUpDraft } from "../endlessXp"
@@ -52,6 +54,9 @@ export function resetRun(g: Game) {
   g.endlessXp = null
   g.endlessPendingLevelUps = 0
   g.endlessUpgrades = {}
+  g.endlessEvolutions = {}
+  g.endlessVortexCoins = 0
+  g.orbitalArmadaCooldown = 0
   g.endlessShieldTimer = 0
   g.levelScoreStart = 0
   g.levelBlocksStart = 0
@@ -509,6 +514,29 @@ export function pickWaveDraft(
       size: 22,
     })
     g.sfx.power()
+
+    g.waveDraft = null
+    if (g.paddle) g.paddle.vx = 0
+    if (g.input) g.input.pointerX = null
+    if (g.endlessPendingLevelUps && g.endlessPendingLevelUps > 0) {
+      g.endlessPendingLevelUps--
+      const nextLevel = (g.endlessXp?.level ?? 1) - g.endlessPendingLevelUps
+      openLevelUpDraft(g, nextLevel)
+      return true
+    }
+    g.sfx?.setUnderwater?.(false)
+    g.runSectorStartTime = g.time
+    pushHud(g)
+    return true
+  }
+
+  // Выбор сверх-эволюции в бесконечном режиме (T-077):
+  if (g.mode === "endless" && pick && isEndlessEvolutionId(pick)) {
+    applyEndlessEvolution(g, pick)
+    if (!g.draftModifiers) g.draftModifiers = []
+    if (!g.draftModifiers.includes(pick as CampaignModifierId)) {
+      g.draftModifiers.push(pick as CampaignModifierId)
+    }
 
     g.waveDraft = null
     if (g.paddle) g.paddle.vx = 0

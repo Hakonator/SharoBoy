@@ -16,7 +16,12 @@ import type { BossDialogData } from "../../game/bossDialogs"
 import { computeRunMultipliers, CAMPAIGN_MODIFIERS_MAP } from "../../game/campaignModifiers"
 import { CAMPAIGN_RELICS_META } from "../../game/campaignRelics"
 import { SYNERGIES_META } from "../../game/synergies"
-import { ENDLESS_MUTATIONS, type EndlessMutationId } from "../../game/endlessMutations"
+import {
+  ENDLESS_EVOLUTIONS,
+  type EndlessEvolutionId,
+  ENDLESS_MUTATIONS,
+  type EndlessMutationId,
+} from "../../game/endlessMutations"
 
 /** Наложение во время игры: верхний HUD-бар, цели на мобильных, эффекты, подсказки, баннер. */
 export function HudOverlay({
@@ -227,32 +232,53 @@ export function HudOverlay({
     hud.mode === "endless" && hud.endlessUpgrades
       ? Object.entries(hud.endlessUpgrades).filter(([_, lvl]) => lvl > 0)
       : []
-  const endlessMutationsBadge =
-    hud.mode === "endless" && endlessUpgradeEntries.length > 0 ? (
-      <div
-        data-testid="endless-mutations-badge"
-        className={`hud-chip hidden sm:flex items-center gap-1.5 border-purple-500/30 bg-purple-950/30 ${pad}`}
-        title={endlessUpgradeEntries
-          .map(([id, lvl]) => `${ENDLESS_MUTATIONS[id as EndlessMutationId]?.title ?? id} ★${lvl}`)
-          .join(", ")}
-      >
-        <div className="hud-label text-purple-300">Билд</div>
-        <div className="flex items-center gap-1">
-          {endlessUpgradeEntries.map(([id, lvl]) => {
-            const def = ENDLESS_MUTATIONS[id as EndlessMutationId]
-            return (
-              <span
-                key={id}
-                className="inline-flex items-center gap-0.5 rounded border border-purple-500/30 bg-purple-900/40 px-1.5 py-0.5 text-xs text-purple-200"
-              >
-                <span>{def?.icon ?? "🧬"}</span>
-                <span className="font-mono text-[10px] font-bold text-amber-300">★{lvl}</span>
-              </span>
-            )
-          })}
-        </div>
+  const hasEndlessBuild =
+    hud.mode === "endless" &&
+    (endlessUpgradeEntries.length > 0 ||
+      (hud.endlessEvolutions && hud.endlessEvolutions.length > 0))
+  const endlessMutationsBadge = hasEndlessBuild ? (
+    <div
+      data-testid="endless-mutations-badge"
+      className={`hud-chip hidden sm:flex items-center gap-1.5 border-purple-500/30 bg-purple-950/30 ${pad}`}
+      title={[
+        ...(hud.endlessEvolutions ?? []).map(
+          (id) => `👑 ${ENDLESS_EVOLUTIONS[id as EndlessEvolutionId]?.title ?? id}`
+        ),
+        ...endlessUpgradeEntries.map(
+          ([id, lvl]) => `${ENDLESS_MUTATIONS[id as EndlessMutationId]?.title ?? id} ★${lvl}`
+        ),
+      ].join(", ")}
+    >
+      <div className="hud-label text-purple-300">Билд</div>
+      <div className="flex items-center gap-1">
+        {hud.endlessEvolutions?.map((evoId) => {
+          const def = ENDLESS_EVOLUTIONS[evoId as EndlessEvolutionId]
+          return (
+            <span
+              key={evoId}
+              data-testid={`endless-evolution-${evoId}`}
+              className="inline-flex items-center gap-1 rounded border border-amber-400 bg-amber-500/25 px-1.5 py-0.5 text-xs text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.6)] animate-pulse"
+            >
+              <span>{def?.icon ?? "👑"}</span>
+              <span className="font-mono text-[9px] font-bold text-amber-300">EVO</span>
+            </span>
+          )
+        })}
+        {endlessUpgradeEntries.map(([id, lvl]) => {
+          const def = ENDLESS_MUTATIONS[id as EndlessMutationId]
+          return (
+            <span
+              key={id}
+              className="inline-flex items-center gap-0.5 rounded border border-purple-500/30 bg-purple-900/40 px-1.5 py-0.5 text-xs text-purple-200"
+            >
+              <span>{def?.icon ?? "🧬"}</span>
+              <span className="font-mono text-[10px] font-bold text-amber-300">★{lvl}</span>
+            </span>
+          )
+        })}
       </div>
-    ) : null
+    </div>
+  ) : null
   const rightControls = (
     <div className="flex items-start gap-1.5 sm:gap-2">
       <div className={`hud-chip ${pad}`}>

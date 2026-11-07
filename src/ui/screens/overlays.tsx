@@ -4,6 +4,12 @@ import { IconBall, IconPlay, Key } from "../icons"
 import type { HudData, IntermediateScoreData, RunScoreBreakdown } from "../../game/types"
 import { getFinalEpilogue } from "../../game/bossDialogs"
 import { DEFAULT_TACTICAL_MODULES, type TacticalModulesSettings } from "../../game/tacticalModules"
+import {
+  ENDLESS_EVOLUTIONS,
+  type EndlessEvolutionId,
+  ENDLESS_MUTATIONS,
+  type EndlessMutationId,
+} from "../../game/endlessMutations"
 
 /** Прозрачная таблица детализации очков (Score Breakdown). */
 export function ScoreBreakdownTable({ breakdown }: { breakdown: RunScoreBreakdown }) {
@@ -208,6 +214,51 @@ export function PauseScreen({
           <div className="hud-label mb-1">Пауза</div>
           <h2 className="font-display title-glow text-4xl text-foam">СТОП-КАДР</h2>
           {hud && <TacticalModulesPanel hud={hud} onToggleModule={onToggleModule} />}
+          {hud?.mode === "endless" && (hud.endlessUpgrades || hud.endlessEvolutions) && (
+            <div
+              data-testid="pause-endless-build"
+              className="mt-3 rounded-lg border border-purple-500/30 bg-purple-950/20 p-2.5 text-left"
+            >
+              <div className="hud-label mb-1.5 text-[10px] text-purple-300">
+                АКТИВНЫЙ БИЛД // ВЫЖИВАНИЕ
+              </div>
+              {hud.endlessEvolutions && hud.endlessEvolutions.length > 0 && (
+                <div className="mb-1.5 flex flex-wrap gap-1">
+                  {hud.endlessEvolutions.map((evoId) => {
+                    const evo = ENDLESS_EVOLUTIONS[evoId as EndlessEvolutionId]
+                    return (
+                      <span
+                        key={evoId}
+                        className="inline-flex items-center gap-1 rounded border border-amber-400/80 bg-amber-500/20 px-1.5 py-0.5 text-xs text-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.3)]"
+                      >
+                        <span>{evo?.icon ?? "👑"}</span>
+                        <span className="text-[11px] font-bold">{evo?.title ?? evoId}</span>
+                      </span>
+                    )
+                  })}
+                </div>
+              )}
+              {hud.endlessUpgrades && (
+                <div className="flex flex-wrap gap-1">
+                  {Object.entries(hud.endlessUpgrades)
+                    .filter(([_, lvl]) => lvl > 0)
+                    .map(([id, lvl]) => {
+                      const def = ENDLESS_MUTATIONS[id as EndlessMutationId]
+                      return (
+                        <span
+                          key={id}
+                          className="inline-flex items-center gap-1 rounded border border-purple-500/30 bg-purple-900/30 px-1.5 py-0.5 text-xs text-purple-200"
+                        >
+                          <span>{def?.icon ?? "🧬"}</span>
+                          <span>{def?.title ?? id}</span>
+                          <span className="font-mono font-bold text-amber-300">★{lvl}</span>
+                        </span>
+                      )
+                    })}
+                </div>
+              )}
+            </div>
+          )}
           <div className="mt-6 flex flex-col gap-3">
             <button
               className="btn-arcade flex items-center justify-center gap-2 px-6 py-3.5"

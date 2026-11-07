@@ -133,6 +133,7 @@ export function applyPower(g: PowersWorld, type: PowerType) {
       break
     case "xp_coin":
       g.gainXp?.(25)
+      g.onCatchXpCoin?.()
       popup("+25 XP")
       g.sfx.coin()
       g.fx.burst(g.paddle.x, g.paddle.y - 12, "#38bdf8", 12, 180)

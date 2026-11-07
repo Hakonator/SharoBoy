@@ -67,6 +67,16 @@ export const SUPERNOVA_MAX_TARGETS = 12
 export const SUPERNOVA_DAMAGE = 3
 
 /**
+ * Радиус взрыва при сверх-эволюции «Сверхновая Бездны» (T-077).
+ */
+export const VOID_SUPERNOVA_RADIUS = 135
+
+/**
+ * Лимит целей взрыва при сверх-эволюции «Сверхновая Бездны» (T-077).
+ */
+export const VOID_SUPERNOVA_MAX_TARGETS = 16
+
+/**
  * Радиус парового взрыва при синергии «Термический Шок».
  */
 export const THERMAL_SHOCK_STEAM_RADIUS = 80
@@ -588,7 +598,17 @@ export function collideBlocks(g: PhysicsWorld, ball: Ball) {
     // по соседним блокам (звенья бьют по расписанию из очереди); сам блок
     // удара исключён — свой урон он уже получил
     if (g.sparkActive()) {
-      queueSparkChain(g.sparkQueue, sparkChainTargets(g.blocks, b, { exclude: b }), b, g.time)
+      const isRailgun = Boolean(g.isStaticRailgunActive?.())
+      const cascadeLevel = g.electricCascadeLevel?.() ?? 0
+      const maxTargets = isRailgun ? 8 : cascadeLevel > 0 ? 1 + cascadeLevel : undefined
+      const radius = isRailgun ? 250 : cascadeLevel > 0 ? 115 : undefined
+
+      queueSparkChain(
+        g.sparkQueue,
+        sparkChainTargets(g.blocks, b, { exclude: b, max: maxTargets, radius }),
+        b,
+        g.time
+      )
     }
     if (g.explosiveActive()) {
       applyExplosiveBallAoE(
@@ -596,7 +616,9 @@ export function collideBlocks(g: PhysicsWorld, ball: Ball) {
         b,
         Boolean(g.isChainResonanceActive?.()),
         Boolean(g.isSupernovaActive?.()),
-        Boolean(g.isCryoPlasmaActive?.())
+        Boolean(g.isCryoPlasmaActive?.()),
+        Boolean(g.isVoidSupernovaActive?.()),
+        g.explosivePayloadLevel?.() ?? 0
       )
     }
     return
@@ -718,60 +740,71 @@ export function applyThunderBladeAoE(g: PhysicsWorld, source: Block) {
 
 /**
  * Взрывная волна «Плазменного заряда»: подрывает соседей в радиусе 72 на урон 1.
+ * При мутации «Разрывной заряд» радиус и урон масштабируются с уровнем.
  * При активной синергии «Цепной Резонанс» радиус расширяется до 108 px,
  * урон удваивается до 2, лимит целей вырастает до 14, а цепные блоки детонируют.
  * При активной синергии «Сверхновая» радиус 96 px, урон 3 по 12 целям с магма-взрывом.
  * При активной синергии «Крио-плазма» задетые блоки замораживаются.
+ * При сверх-эволюции «Сверхновая Бездны» радиус 135 px, лимит 16 целей и урон ×3.
  */
 export function applyExplosiveBallAoE(
   g: PhysicsWorld,
   source: Block,
   isChainResonance = false,
   isSupernova = false,
-  isCryoPlasma = false
+  isCryoPlasma = false,
+  isVoidSupernova = false,
+  payloadLevel = 0
 ) {
-  const radius =
-    isChainResonance && isSupernova
-      ? Math.max(CHAIN_RESONANCE_RADIUS, SUPERNOVA_RADIUS)
-      : isSupernova
-        ? SUPERNOVA_RADIUS
-        : isChainResonance
-          ? CHAIN_RESONANCE_RADIUS
-          : EXPLOSIVE_BALL_RADIUS
-  const maxTargets =
-    isChainResonance && isSupernova
-      ? Math.max(CHAIN_RESONANCE_MAX_TARGETS, SUPERNOVA_MAX_TARGETS)
-      : isSupernova
-        ? SUPERNOVA_MAX_TARGETS
-        : isChainResonance
-          ? CHAIN_RESONANCE_MAX_TARGETS
-          : EXPLOSIVE_BALL_MAX_TARGETS
-  const damage = isSupernova
-    ? SUPERNOVA_DAMAGE
-    : isChainResonance
-      ? CHAIN_RESONANCE_DAMAGE
-      : EXPLOSIVE_BALL_DAMAGE
-  const burstColor = isCryoPlasma
-    ? "#38bdf8"
-    : isSupernova
-      ? "#ef4444"
-      : isChainResonance
-        ? "#ffaa00"
-        : "#ff8a3d"
-  const ringColor = isCryoPlasma
-    ? "rgba(56, 189, 248, 0.9)"
-    : isSupernova
-      ? "rgba(239, 68, 68, 0.95)"
-      : isChainResonance
-        ? "rgba(255, 170, 0, 0.95)"
-        : "rgba(255, 122, 54, 0.85)"
+  let radius = EXPLOSIVE_BALL_RADIUS
+  let maxTargets = EXPLOSIVE_BALL_MAX_TARGETS
+  let damage = EXPLOSIVE_BALL_DAMAGE
+  let burstColor = "#ff8a3d"
+  let ringColor = "rgba(255, 122, 54, 0.85)"
+
+  if (payloadLevel > 0) {
+    radius = 40 + payloadLevel * 15
+    maxTargets = 4 + payloadLevel * 2
+    damage = payloadLevel >= 3 ? 2 : 1
+    burstColor = "#f97316"
+    ringColor = "rgba(249, 115, 22, 0.85)"
+  }
+
+  if (isChainResonance) {
+    radius = Math.max(radius, CHAIN_RESONANCE_RADIUS)
+    maxTargets = Math.max(maxTargets, CHAIN_RESONANCE_MAX_TARGETS)
+    damage = Math.max(damage, CHAIN_RESONANCE_DAMAGE)
+    burstColor = "#ffaa00"
+    ringColor = "rgba(255, 170, 0, 0.95)"
+  }
+
+  if (isSupernova) {
+    radius = Math.max(radius, SUPERNOVA_RADIUS)
+    maxTargets = Math.max(maxTargets, SUPERNOVA_MAX_TARGETS)
+    damage = Math.max(damage, SUPERNOVA_DAMAGE)
+    burstColor = "#ef4444"
+    ringColor = "rgba(239, 68, 68, 0.95)"
+  }
+
+  if (isCryoPlasma) {
+    burstColor = "#38bdf8"
+    ringColor = "rgba(56, 189, 248, 0.9)"
+  }
+
+  if (isVoidSupernova) {
+    radius = VOID_SUPERNOVA_RADIUS
+    maxTargets = VOID_SUPERNOVA_MAX_TARGETS
+    damage = Math.max(damage * 3, Math.round((g.debugBallDamage ?? 1) * 3))
+    burstColor = "#c084fc"
+    ringColor = "rgba(251, 191, 36, 0.95)"
+  }
 
   g.fx.burst(
     source.x,
     source.y,
     burstColor,
-    isSupernova ? 20 : isChainResonance ? 18 : 12,
-    isSupernova ? 260 : isChainResonance ? 240 : 180
+    isVoidSupernova ? 26 : isSupernova ? 20 : isChainResonance ? 18 : 12,
+    isVoidSupernova ? 300 : isSupernova ? 260 : isChainResonance ? 240 : 180
   )
   g.fx.rings.push({
     x: source.x,
@@ -781,6 +814,17 @@ export function applyExplosiveBallAoE(
     color: ringColor,
     t: 0,
   })
+
+  if (isVoidSupernova) {
+    g.fx.rings.push({
+      x: source.x,
+      y: source.y,
+      r: 4,
+      maxR: radius * 0.75,
+      color: "rgba(192, 132, 252, 0.8)",
+      t: 0,
+    })
+  }
 
   if (isCryoPlasma) {
     const pan = clamp((source.x / g.w) * 2 - 1, -0.85, 0.85)
@@ -805,7 +849,10 @@ export function applyExplosiveBallAoE(
     }
   }
 
-  if (isSupernova) {
+  if (isVoidSupernova) {
+    g.shake = Math.min(g.shake + 5.5, 12)
+    g.sfx.explosion()
+  } else if (isSupernova) {
     g.shake = Math.min(g.shake + 3.5, 7)
   } else if (isChainResonance) {
     g.shake = Math.min(g.shake + 2.5, 6)

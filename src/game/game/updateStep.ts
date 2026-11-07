@@ -5,7 +5,7 @@ import { applyChronoRiftsToBalls } from "../bossChrono"
 import { stepGravitationalFocus } from "../situational"
 import { updateActiveChallenge } from "../campaignChallenges"
 import { updateSparkAura } from "../physics/spark"
-import { stepEndlessEnergyBuffer } from "../endlessMutations"
+import { stepEndlessEnergyBuffer, tryTriggerOrbitalArmadaSave } from "../endlessMutations"
 
 import { pushHud, syncEffectsHud } from "./hudSync"
 import { applyFishWake, updateMouthBubbles } from "./minibossFx"
@@ -121,6 +121,9 @@ export function update(g: Game, dt: number) {
   g.powersSys.periodicSpawn(dt)
   g.powersSys.periodicPowerDrop(dt)
   stepEndlessEnergyBuffer(g, dt)
+  if (g.orbitalArmadaCooldown && g.orbitalArmadaCooldown > 0) {
+    g.orbitalArmadaCooldown = Math.max(0, g.orbitalArmadaCooldown - dt)
+  }
   stepGravitationalFocus(g, dt)
   g.bossSys.step(dt)
   /* Очереди отложенных событий: zero-alloc drain in-place. Нулевые задачи
@@ -236,7 +239,10 @@ export function update(g: Game, dt: number) {
         updateSparkAura(g)
         g.physics.updateBombs(dt)
         compactInPlace(g.balls, (b) => !b.lost)
-        if (g.balls.length === 0) loseLife(g)
+        if (g.balls.length === 0) {
+          const saved = tryTriggerOrbitalArmadaSave(g)
+          if (!saved) loseLife(g)
+        }
         if (checkVictory()) {
           isLevelCleared = true
           freezeBalls()

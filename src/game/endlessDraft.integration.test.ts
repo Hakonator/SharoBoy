@@ -255,4 +255,50 @@ describe("Черновик мутаторов бесконечного режи�
     // Урон = Math.round((1 + 1) * 1.25) = Math.round(2.5) = 3
     expect(physicsHost.debugBallDamage).toBe(3)
   })
+
+  it("предлагает и активирует сверх-эволюцию при выполнении рецепта (T-077)", () => {
+    const game = endlessEnv()
+    // Задаем прокачанные компоненты для «Сверхновой Бездны»:
+    // kinetic_impulse: 5, explosive_payload: 4
+    game.endlessUpgrades = {
+      kinetic_impulse: 5,
+      explosive_payload: 4,
+    }
+
+    openLevelUpDraft(game, 12)
+    expect(game.waveDraft).toBeTruthy()
+    const evoCard = game.waveDraft?.optionCards?.find((c) => c.id === "void_supernova")
+    expect(evoCard).toBeDefined()
+    expect(evoCard?.isEvolution).toBe(true)
+    expect(evoCard?.title).toBe("Сверхновая Бездны")
+
+    // Выбираем Сверхновую Бездны
+    const picked = pickWaveDraft(game, "void_supernova")
+    expect(picked).toBe(true)
+    expect(game.endlessEvolutions?.void_supernova).toBe(true)
+
+    // Проверяем отражение в хосте физики
+    const physicsHost = makePhysicsHost(game)
+    expect(physicsHost.isVoidSupernovaActive?.()).toBe(true)
+    expect(physicsHost.explosiveActive()).toBe(true)
+  })
+
+  it("активирует сквозное пробитие для сверх-эволюции «Статический Рельсотрон» (T-077)", () => {
+    const game = endlessEnv()
+    game.endlessUpgrades = {
+      electric_cascade: 4,
+      chrono_damper: 4,
+    }
+
+    openLevelUpDraft(game, 15)
+    expect(game.waveDraft?.optionCards?.some((c) => c.id === "static_railgun")).toBe(true)
+
+    pickWaveDraft(game, "static_railgun")
+    expect(game.endlessEvolutions?.static_railgun).toBe(true)
+
+    const physicsHost = makePhysicsHost(game)
+    expect(physicsHost.isStaticRailgunActive?.()).toBe(true)
+    expect(physicsHost.pierceActive()).toBe(true) // Постоянное сквозное пробивание!
+    expect(physicsHost.sparkActive()).toBe(true)
+  })
 })

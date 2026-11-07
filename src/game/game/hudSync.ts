@@ -190,6 +190,11 @@ export function pushHud(g: Game) {
     endlessXp: g.mode === "endless" && g.endlessXp ? { ...g.endlessXp } : null,
     endlessUpgrades:
       g.mode === "endless" && g.endlessUpgrades ? { ...g.endlessUpgrades } : undefined,
+    endlessEvolutions:
+      g.mode === "endless" && g.endlessEvolutions
+        ? Object.keys(g.endlessEvolutions).filter((k) => g.endlessEvolutions[k])
+        : undefined,
+    orbitalArmadaCooldown: g.mode === "endless" ? g.orbitalArmadaCooldown : undefined,
     bossTransmission: g.bossTransmission,
     bossDialog: g.bossTransmission,
     finalBossDefeated: g.finalBossDefeated,

@@ -73,6 +73,9 @@ export function startEndless(g: Game) {
   g.endlessXp = createEndlessXpState()
   g.endlessPendingLevelUps = 0
   g.endlessUpgrades = {}
+  g.endlessEvolutions = {}
+  g.endlessVortexCoins = 0
+  g.orbitalArmadaCooldown = 0
   g.endlessShieldTimer = 0
 
   g.runSectorStartTime = g.time
@@ -258,6 +261,9 @@ export function toMenu(g: Game) {
   g.endlessXp = null
   g.endlessPendingLevelUps = 0
   g.endlessUpgrades = {}
+  g.endlessEvolutions = {}
+  g.endlessVortexCoins = 0
+  g.orbitalArmadaCooldown = 0
   g.endlessShieldTimer = 0
   g.activeChallenge = null
   applyTrack(g)

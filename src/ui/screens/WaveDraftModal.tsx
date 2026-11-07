@@ -88,14 +88,32 @@ export function WaveDraftModal({ data, onPick }: WaveDraftModalProps) {
                   type="button"
                   data-testid={`wave-draft-option-${card.id}`}
                   onClick={() => onPick(card.id)}
-                  className="flex flex-col justify-between rounded-xl border border-purple-500/30 bg-deep/60 p-3 text-left shadow-sm transition-all hover:border-cyan-400/70 hover:bg-purple-950/30 active:scale-95"
+                  className={`flex flex-col justify-between rounded-xl p-3 text-left transition-all active:scale-95 ${
+                    card.isEvolution
+                      ? "border-2 border-amber-400 bg-gradient-to-b from-amber-950/80 via-purple-950/40 to-slate-950 shadow-[0_0_30px_rgba(251,191,36,0.45)] hover:border-amber-300 hover:shadow-[0_0_40px_rgba(251,191,36,0.7)] ring-1 ring-amber-400/50"
+                      : "border border-purple-500/30 bg-deep/60 shadow-sm hover:border-cyan-400/70 hover:bg-purple-950/30"
+                  }`}
                 >
                   <div>
+                    {card.isEvolution && (
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <span className="rounded border border-amber-400/80 bg-amber-500/25 px-1.5 py-0.5 text-[9px] font-bold text-amber-300 animate-pulse">
+                          👑 СВЕРХ-ЭВОЛЮЦИЯ
+                        </span>
+                        <span className="font-mono text-[10px] text-amber-400 font-bold">
+                          [{index + 1}]
+                        </span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="flex items-center gap-2">
                         <span className="text-2xl">{card.icon}</span>
                         <div>
-                          <div className="font-display text-sm tracking-wide text-foam">
+                          <div
+                            className={`font-display text-sm tracking-wide ${
+                              card.isEvolution ? "text-amber-200 font-bold" : "text-foam"
+                            }`}
+                          >
                             {card.title}
                           </div>
                           <div className="font-mono text-xs tracking-wider text-amber-400">
@@ -103,20 +121,34 @@ export function WaveDraftModal({ data, onPick }: WaveDraftModalProps) {
                           </div>
                         </div>
                       </div>
-                      <span className="hidden rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 font-mono text-[10px] text-purple-300 sm:inline-block">
-                        [{index + 1}]
-                      </span>
+                      {!card.isEvolution && (
+                        <span className="hidden rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 font-mono text-[10px] text-purple-300 sm:inline-block">
+                          [{index + 1}]
+                        </span>
+                      )}
                     </div>
 
-                    <div className="mt-2 rounded border border-cyan-400/30 bg-cyan-950/40 px-2 py-1 text-[11px] font-semibold text-cyan-200">
+                    <div
+                      className={`mt-2 rounded px-2 py-1 text-[11px] font-semibold ${
+                        card.isEvolution
+                          ? "border border-amber-400/50 bg-amber-950/50 text-amber-200"
+                          : "border border-cyan-400/30 bg-cyan-950/40 text-cyan-200"
+                      }`}
+                    >
                       {card.deltaDesc}
                     </div>
 
                     <p className="mt-1.5 text-xs text-foam/75">{card.desc}</p>
                   </div>
 
-                  <div className="mt-2 text-right text-[10px] text-foam/50">
-                    Уровень: {card.currentLevel} → {card.nextLevel}/{card.maxLevel}
+                  <div
+                    className={`mt-2 text-right text-[10px] ${
+                      card.isEvolution ? "font-bold text-amber-300" : "text-foam/50"
+                    }`}
+                  >
+                    {card.isEvolution
+                      ? "👑 УЛЬТИМЕЙТ"
+                      : `Уровень: ${card.currentLevel} → ${card.nextLevel}/${card.maxLevel}`}
                   </div>
                 </button>
               ))

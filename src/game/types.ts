@@ -82,6 +82,8 @@ export interface WaveDraftOption {
   readonly deltaDesc: string
   readonly badgeColor?: string
   readonly stars?: string
+  /** Флаг сверх-эволюции для золотого оформления карточки (T-077). */
+  readonly isEvolution?: boolean
 }
 
 /** Состояние черновика мутаторов бесконечного режима (T-056, T-073, T-076). */
@@ -204,6 +206,10 @@ export interface HudData {
   endlessXp?: EndlessXpState | null
   /** Уровневые мутации бесконечного режима (T-076). */
   endlessUpgrades?: Record<string, number>
+  /** Разблокированные сверх-эволюции бесконечного режима (T-077). */
+  endlessEvolutions?: readonly string[]
+  /** Оставшийся кулдаун спасительного барьера Орбитальной Армады (T-077). */
+  orbitalArmadaCooldown?: number
   /** Активная входящая трансляция/сообщение босса текущего уровня. */
   bossTransmission?: BossTransmissionData | null
   /** @deprecated Псевдоним для bossTransmission. */

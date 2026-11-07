@@ -281,6 +281,35 @@ describe("HudOverlay: кнопка быстрого пропуска уровн�
     expect(html).toContain("★1")
   })
 
+  it("отображает бейдж активных сверх-эволюций в HUD бесконечного режима (T-077)", () => {
+    const hud = makeHud("playing")
+    hud.mode = "endless"
+    hud.endlessEvolutions = ["void_supernova", "golden_vortex"]
+    hud.endlessUpgrades = { kinetic_impulse: 5 }
+    const html = renderToStaticMarkup(
+      <HudOverlay
+        hud={hud}
+        inGame
+        portrait={false}
+        onPause={() => {}}
+        onMute={() => {}}
+        onMusic={() => {}}
+        onMusicVolume={() => {}}
+        onSfxVolume={() => {}}
+        debug={false}
+        onDebugSkipLevel={() => {}}
+        onExitCustomMap={() => {}}
+      />
+    )
+    expect(html).toContain("endless-mutations-badge")
+    expect(html).toContain("endless-evolution-void_supernova")
+    expect(html).toContain("endless-evolution-golden_vortex")
+    expect(html).toContain("EVO")
+    expect(html).toContain("🌌")
+    expect(html).toContain("🌀")
+    expect(html).toContain("★5")
+  })
+
   it("отображает подсказку заряженного отскока при charge >= 1.0 и прогресс при 0 < charge < 1.0 (T-060)", () => {
     const hudFull = makeHud("playing")
     hudFull.charge = 1.0

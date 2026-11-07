@@ -172,6 +172,14 @@ export interface PhysicsWorld {
   isCryoPlasmaActive?(): boolean
   /** Активна синергия «Громовой клин» (веер молний при сквозном пробивании) (T-067). */
   isThunderBladeActive?(): boolean
+  /** Активна сверх-эволюция «Сверхновая Бездны» (детонация кластера уроном ×3) (T-077). */
+  isVoidSupernovaActive?(): boolean
+  /** Активна сверх-эволюция «Статический Рельсотрон» (сквозное пробитие + веер молний) (T-077). */
+  isStaticRailgunActive?(): boolean
+  /** Уровень мутации «Разрывной заряд» (0..4) (T-077). */
+  explosivePayloadLevel?(): number
+  /** Уровень мутации «Электро-каскад» (0..4) (T-077). */
+  electricCascadeLevel?(): number
   /** Тактильный отклик (вибрация) устройства (T-066). */
   haptic?(pattern: HapticPattern): void
   /** Событие применения заряженного отскока (T-068). */

@@ -8,6 +8,8 @@
 
 import type { Game } from "./game"
 import {
+  ENDLESS_EVOLUTIONS,
+  type EndlessEvolutionId,
   ENDLESS_MUTATIONS,
   type EndlessMutationId,
   rollEndlessMutationOptions,
@@ -114,12 +116,25 @@ export function gainEndlessXp(g: Game, amount: number): GainXpResult {
 export function openLevelUpDraft(g: Game, level = g.endlessXp?.level ?? 1): boolean {
   if (g.mode !== "endless") return false
   g.endlessUpgrades = g.endlessUpgrades ?? {}
-  const optionCards = rollEndlessMutationOptions(g.draftSeed || 1, level, g.endlessUpgrades)
+  g.endlessEvolutions = g.endlessEvolutions ?? {}
+  const optionCards = rollEndlessMutationOptions(
+    g.draftSeed || 1,
+    level,
+    g.endlessUpgrades,
+    g.endlessEvolutions
+  )
   if (optionCards.length === 0) return false
 
-  const takenCards = Object.entries(g.endlessUpgrades)
-    .filter(([_, lvl]) => lvl > 0)
-    .map(([id, lvl]) => `${ENDLESS_MUTATIONS[id as EndlessMutationId]?.title ?? id} ★${lvl}`)
+  const takenCards = [
+    ...Object.keys(g.endlessEvolutions)
+      .filter((k) => g.endlessEvolutions[k])
+      .map((k) => `👑 ${ENDLESS_EVOLUTIONS[k as EndlessEvolutionId]?.title ?? k}`),
+    ...Object.entries(g.endlessUpgrades)
+      .filter(([_, lvl]) => lvl > 0)
+      .map(([id, lvl]) => `${ENDLESS_MUTATIONS[id as EndlessMutationId]?.title ?? id} ★${lvl}`),
+  ]
+
+  const hasEvolution = optionCards.some((c) => c.isEvolution)
 
   g.waveDraft = {
     wave: g.wave,
@@ -127,8 +142,12 @@ export function openLevelUpDraft(g: Game, level = g.endlessXp?.level ?? 1): bool
     optionCards,
     taken: takenCards,
     remainingPicks: 999,
-    title: `🧬 СИНТЕЗ МУТАЦИЙ // УРОВЕНЬ ${level}`,
-    subtitle: "Повышение уровня! Синтезируйте новую мутацию для усиления билда.",
+    title: hasEvolution
+      ? `👑 СВЕРХ-ЭВОЛЮЦИЯ // УРОВЕНЬ ${level}`
+      : `🧬 СИНТЕЗ МУТАЦИЙ // УРОВЕНЬ ${level}`,
+    subtitle: hasEvolution
+      ? "Доступна Сверх-эволюция! Синтезируйте ультимативное супероружие!"
+      : "Повышение уровня! Синтезируйте новую мутацию для усиления билда.",
     level,
   }
 
@@ -136,7 +155,11 @@ export function openLevelUpDraft(g: Game, level = g.endlessXp?.level ?? 1): bool
   if (g.input) g.input.pointerX = null
   if (g.paddle) g.paddle.vx = 0
   g.sfx?.setUnderwater?.(true)
-  g.sfx?.levelClear?.()
+  if (hasEvolution) {
+    g.sfx?.win?.()
+  } else {
+    g.sfx?.levelClear?.()
+  }
   pushHud(g)
   return true
 }

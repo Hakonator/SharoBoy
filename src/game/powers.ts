@@ -73,6 +73,8 @@ export interface PowersWorld {
   readonly xpCoinChance?: number
   /** Радиус дистанционного притяжения монеток биогеля (T-076). */
   readonly biogelMagnetRadius?: number
+  /** Коллбэк поимки xp_coin для механики «Золотого Вихря» (T-077). */
+  onCatchXpCoin?(): void
   addScore?(n: number, x: number, y: number, color: string, size: number): void
   pushHud(): void
   buffDurationMult?: number

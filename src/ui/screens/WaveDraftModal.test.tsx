@@ -128,4 +128,42 @@ describe("WaveDraftModal (T-056)", () => {
     expect(html).toContain("АКТИВНЫЙ БИЛД:")
     expect(html).toContain("Кинетический импульс ★1")
   })
+
+  it("рендерит карточку сверх-эволюции в золотом оформлении с бейджем СВЕРХ-ЭВОЛЮЦИЯ (T-077)", () => {
+    const html = renderToStaticMarkup(
+      <WaveDraftModal
+        data={{
+          wave: 10,
+          options: ["void_supernova"],
+          optionCards: [
+            {
+              id: "void_supernova",
+              title: "Сверхновая Бездны",
+              desc: "Каждый удар детонирует весь смежный кластер блоков с колоссальным уроном ×3.",
+              icon: "🌌",
+              currentLevel: 1,
+              nextLevel: 1,
+              maxLevel: 1,
+              deltaDesc:
+                "👑 РЕЦЕПТ ВЫПОЛНЕН: Кинетический импульс (ур. 5) + Разрывной заряд (ур. 4)",
+              badgeColor: "#fbbf24",
+              stars: "👑 УЛЬТИМЕЙТ",
+              isEvolution: true,
+            },
+          ],
+          taken: ["Кинетический импульс ★5", "Разрывной заряд ★4"],
+          remainingPicks: 999,
+          level: 15,
+        }}
+        onPick={() => {}}
+      />
+    )
+
+    expect(html).toContain("wave-draft-option-void_supernova")
+    expect(html).toContain("СВЕРХ-ЭВОЛЮЦИЯ")
+    expect(html).toContain("Сверхновая Бездны")
+    expect(html).toContain("👑 УЛЬТИМЕЙТ")
+    expect(html).toContain("РЕЦЕПТ ВЫПОЛНЕН")
+    expect(html).toContain("border-amber-400")
+  })
 })

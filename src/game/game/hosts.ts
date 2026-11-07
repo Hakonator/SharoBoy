@@ -27,6 +27,7 @@ import {
 import { triggerHaptic } from "../haptics"
 import { gainEndlessXp, getBlockDestructionXp } from "../endlessXp"
 import {
+  fireGoldenVortexBarrage,
   getBiogelCatalystDropBonus,
   getBiogelMagnetRadius,
   getChronoDamperDamageMultiplier,
@@ -273,7 +274,17 @@ export function makePowersHost(g: Game): PowersWorld {
       return Math.min(1.0, 0.25 + catalystBonus)
     },
     get biogelMagnetRadius() {
+      if (g.endlessEvolutions?.golden_vortex) return 3000
       return getBiogelMagnetRadius(g.endlessUpgrades?.biogel_magnet ?? 0)
+    },
+    onCatchXpCoin: () => {
+      if (g.endlessEvolutions?.golden_vortex) {
+        g.endlessVortexCoins = (g.endlessVortexCoins ?? 0) + 1
+        if (g.endlessVortexCoins >= 10) {
+          g.endlessVortexCoins = 0
+          fireGoldenVortexBarrage(g)
+        }
+      }
     },
     addScore: (n, x, y, color, size) => addScore(g, n, x, y, color, size),
     isIronman: () => hasModifier(gameModifiers(g), "ironman"),
@@ -420,11 +431,21 @@ export function makePhysicsHost(g: Game): PhysicsWorld {
     sfx: g.sfx,
     fireActive: () =>
       g.time < g.fireUntil || (Boolean(g.campaignRelics?.relicFire) && g.combo >= 3),
-    pierceActive: () => g.time < g.pierceUntil,
-    explosiveActive: () => g.time < g.explosiveUntil,
+    pierceActive: () => g.time < g.pierceUntil || Boolean(g.endlessEvolutions?.static_railgun),
+    explosiveActive: () =>
+      g.time < g.explosiveUntil ||
+      (g.mode === "endless" && (g.endlessUpgrades?.explosive_payload ?? 0) > 0) ||
+      Boolean(g.endlessEvolutions?.void_supernova),
     bigActive: () => g.time < g.bigUntil,
     frostActive: () => g.time < g.frostUntil,
-    sparkActive: () => g.time < g.sparkUntil,
+    sparkActive: () =>
+      g.time < g.sparkUntil ||
+      (g.mode === "endless" && (g.endlessUpgrades?.electric_cascade ?? 0) > 0) ||
+      Boolean(g.endlessEvolutions?.static_railgun),
+    isVoidSupernovaActive: () => Boolean(g.endlessEvolutions?.void_supernova),
+    isStaticRailgunActive: () => Boolean(g.endlessEvolutions?.static_railgun),
+    explosivePayloadLevel: () => g.endlessUpgrades?.explosive_payload ?? 0,
+    electricCascadeLevel: () => g.endlessUpgrades?.electric_cascade ?? 0,
     get sparkQueue() {
       return g.sparkQueue
     },

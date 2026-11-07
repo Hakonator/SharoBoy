@@ -629,6 +629,30 @@ describe("Синергии боевых механик (T-040, §3.1 Roadmap)", 
       expect(world.sparkQueue.map((q) => q.block)).toEqual([near1, near2])
     })
   })
+
+  describe("Сверх-эволюция «Сверхновая Бездны» (T-077)", () => {
+    it("детонирует кластер блоков в радиусе 135 px с уроном x3", () => {
+      const source = makeBlock(200, 200)
+      const near = makeBlock(200, 310) // расстояние 110 (меньше 135)
+      const far = makeBlock(200, 360) // расстояние 160 (больше 135)
+      near.hp = 10
+      far.hp = 10
+
+      let explosionPlayed = false
+      const world = makeWorld([source, near, far], false, false)
+      world.debugBallDamage = 3
+      world.sfx.explosion = () => {
+        explosionPlayed = true
+      }
+
+      applyExplosiveBallAoE(world, source, false, false, false, true, 0)
+
+      expect(explosionPlayed).toBe(true)
+      // Базовый урон 3 * 3 = 9 урона по near
+      expect(near.hp).toBe(1)
+      expect(far.hp).toBe(10) // вне зоны взрыва
+    })
+  })
 })
 
 describe("Геометрические формы блоков: rect и round_rect (T-042, §3.4 Roadmap)", () => {

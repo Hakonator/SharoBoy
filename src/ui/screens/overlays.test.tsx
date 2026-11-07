@@ -371,4 +371,23 @@ describe("PauseScreen & TacticalModulesPanel", () => {
     expect(html).toContain("Магнитный старт")
     expect(html).not.toContain("Штурвал глубин")
   })
+
+  it("отображает панель активного билда и сверх-эволюций в бесконечном режиме (T-077)", () => {
+    const hud: HudData = {
+      ...baseHud,
+      mode: "endless",
+      endlessEvolutions: ["void_supernova"],
+      endlessUpgrades: { kinetic_impulse: 5, explosive_payload: 4 },
+    }
+    const html = renderToStaticMarkup(
+      <PauseScreen onResume={() => {}} onRestart={() => {}} onMenu={() => {}} hud={hud} />
+    )
+    expect(html).toContain("pause-endless-build")
+    expect(html).toContain("АКТИВНЫЙ БИЛД // ВЫЖИВАНИЕ")
+    expect(html).toContain("Сверхновая Бездны")
+    expect(html).toContain("Кинетический импульс")
+    expect(html).toContain("★5")
+    expect(html).toContain("Разрывной заряд")
+    expect(html).toContain("★4")
+  })
 })
