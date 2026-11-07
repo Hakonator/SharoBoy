@@ -79,6 +79,57 @@ export function MapScreen({
   const mapScrollRef = useRef<HTMLDivElement>(null)
   const travelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // Свободное перетаскивание (drag & pan) полотна карты мышью и тачем
+  const isDraggingRef = useRef(false)
+  const startXRef = useRef(0)
+  const startScrollLeftRef = useRef(0)
+  const hasDraggedRef = useRef(false)
+  const [isDragging, setIsDragging] = useState(false)
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    if ((e.target as HTMLElement).closest("button:not([data-node-button])")) return
+    isDraggingRef.current = true
+    hasDraggedRef.current = false
+    startXRef.current = e.clientX
+    if (mapScrollRef.current) {
+      startScrollLeftRef.current = mapScrollRef.current.scrollLeft
+    }
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current || !mapScrollRef.current) return
+    const dx = e.clientX - startXRef.current
+    if (Math.abs(dx) > 4) {
+      if (!hasDraggedRef.current) {
+        hasDraggedRef.current = true
+        setIsDragging(true)
+      }
+      mapScrollRef.current.scrollLeft = startScrollLeftRef.current - dx
+    }
+  }
+
+  const handlePointerUp = () => {
+    if (isDraggingRef.current) {
+      isDraggingRef.current = false
+      setTimeout(() => {
+        setIsDragging(false)
+        hasDraggedRef.current = false
+      }, 50)
+    }
+  }
+
+  const handleRecenter = () => {
+    if (!mapScrollRef.current || !effectiveNode) return
+    const el = mapScrollRef.current
+    const targetX = effectiveNode.x * canvasWidth
+    const targetScrollLeft = targetX - el.clientWidth / 2
+    el.scrollTo({
+      left: Math.max(0, targetScrollLeft),
+      behavior: "smooth",
+    })
+  }
+
   /* Постоянный шаг ярусов: ширина полотна и шаг в px, не зависящие от экрана.
      Полотно = (tiers − 1) шагов по `TIER_STEP_NODE_WIDTHS` узлов + по половине
      узла с краёв — ровно та же нормализация, что в `layoutTiers`, поэтому
@@ -146,14 +197,14 @@ export function MapScreen({
   const byId = new Map(view.nodes.map((n) => [n.id, n]))
   const revealed = new Set<number>([...view.visited, ...view.visible])
   if (view.eventTargetId !== undefined) revealed.add(view.eventTargetId)
-  const playerOut = new Set<number>(view.visible)
+  const playerNavigable = new Set<number>(view.navigable ?? view.visible)
   const revealedEdges = view.edges.filter((e) => revealed.has(e.from) && revealed.has(e.to))
   const eventTarget = view.eventTargetId === undefined ? undefined : byId.get(view.eventTargetId)
   const player = byId.get(view.playerId)
 
   // Клик по узлу: запускает плавное движение рамки перед вызовом боевого цикла
   const handleNodeClick = (nodeId: number) => {
-    if (travelTargetId !== null) return
+    if (travelTargetId !== null || hasDraggedRef.current) return
     setTravelTargetId(nodeId)
     setIsTeleporting(false)
 
@@ -335,7 +386,13 @@ export function MapScreen({
           (2 ширины узла) при любой ширине экрана; на узком экране карта скроллится. */}
       <div
         ref={mapScrollRef}
-        className="relative flex-1 overflow-x-auto overflow-y-hidden arcade-scrollbar"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        className={`relative flex-1 overflow-x-auto overflow-y-hidden arcade-scrollbar select-none ${
+          isDragging ? "cursor-grabbing" : "cursor-grab"
+        }`}
       >
         <div
           data-testid="campaign-map-canvas"
@@ -497,7 +554,8 @@ export function MapScreen({
             .map((n) => {
               const isCurrent = n.id === (travelTargetId ?? view.playerId)
               const isEventTarget = n.id === view.eventTargetId
-              const clickable = playerOut.has(n.id)
+              const clickable = playerNavigable.has(n.id) && n.id !== view.playerId
+              const isBacktrack = clickable && view.visited.includes(n.id)
               const mbKinds = view.minibosses[n.id] ?? []
               const showMb = view.visited.includes(n.id) && mbKinds.length > 0
               const size = n.isBoss ? "h-14 w-14 sm:h-16 sm:w-16" : "h-11 w-11 sm:h-12 sm:w-12"
@@ -539,6 +597,9 @@ export function MapScreen({
               } else if (isCurrent) {
                 tint =
                   "border-2 border-cyan-neon bg-cyan-neon/25 text-cyan-neon shadow-[0_0_20px_rgba(53,224,255,0.9)]"
+              } else if (isBacktrack) {
+                tint =
+                  "border-2 border-emerald-400 bg-emerald-950/60 text-emerald-300 shadow-[0_0_18px_rgba(52,211,153,0.8)]"
               } else if (clickable) {
                 tint =
                   "border-2 border-mint bg-deep text-mint shadow-[0_0_16px_rgba(93,255,176,0.8)]"
@@ -547,6 +608,7 @@ export function MapScreen({
               return (
                 <button
                   key={n.id}
+                  data-node-button="true"
                   disabled={!clickable || travelTargetId !== null}
                   onClick={() => clickable && travelTargetId === null && handleNodeClick(n.id)}
                   className={`absolute flex items-center justify-center -translate-x-1/2 -translate-y-1/2 select-none rounded-2xl font-display leading-none ${size} ${tint} backdrop-blur-sm ${
@@ -597,19 +659,26 @@ export function MapScreen({
 
                   {(clickable || isEventTarget || isCurrent) && (
                     <div className="pointer-events-none absolute top-full left-1/2 mt-3 -translate-x-1/2 flex flex-col items-center sm:mt-4">
+                      {isBacktrack && (
+                        <span className="whitespace-nowrap font-display text-[9px] font-bold tracking-widest text-emerald-300 drop-shadow-[0_2px_0_rgba(4,18,26,0.9)] sm:text-[10px]">
+                          ВОЗВРАТ
+                        </span>
+                      )}
                       <span
                         className={`whitespace-nowrap font-display text-[10px] tracking-wider drop-shadow-[0_2px_0_rgba(4,18,26,0.9)] sm:text-xs ${
                           isEventTarget
                             ? "text-gold"
-                            : n.isShop
-                              ? "text-gold"
-                              : n.isChallenge
-                                ? "text-[#ff477e]"
-                                : n.isEvent
-                                  ? "text-amber-300"
-                                  : isCurrent
-                                    ? "text-cyan-neon"
-                                    : "text-foam"
+                            : isBacktrack
+                              ? "text-emerald-200"
+                              : n.isShop
+                                ? "text-gold"
+                                : n.isChallenge
+                                  ? "text-[#ff477e]"
+                                  : n.isEvent
+                                    ? "text-amber-300"
+                                    : isCurrent
+                                      ? "text-cyan-neon"
+                                      : "text-foam"
                         }`}
                       >
                         {n.isChallenge && n.challenge ? n.challenge.title : n.name}
@@ -625,6 +694,19 @@ export function MapScreen({
               )
             })}
         </div>
+      </div>
+
+      {/* Кнопка быстрого центрирования на текущем отсеке игрока */}
+      <div className="pointer-events-none absolute bottom-4 right-4 z-20">
+        <button
+          onClick={handleRecenter}
+          className="pointer-events-auto btn-ghost flex items-center gap-1.5 rounded-full border border-cyan-neon/40 bg-abyss/85 px-3 py-1.5 text-xs font-bold text-cyan-neon shadow-[0_0_12px_rgba(53,224,255,0.3)] backdrop-blur-md transition-all hover:border-cyan-neon hover:bg-cyan-neon/20 hover:scale-105 active:scale-95"
+          title="Сфокусировать камеру на текущем положении"
+          data-testid="recenter-camera-button"
+        >
+          <span>🎯</span>
+          <span>МОЙ СЕКТОР</span>
+        </button>
       </div>
 
       {/* Подсказка снизу + легенда */}
@@ -658,9 +740,9 @@ export function MapScreen({
         </div>
 
         <div className="hud-chip px-5 py-2 text-center font-display text-xs tracking-widest text-cyan-neon sm:text-sm">
-          {playerOut.size > 1
+          {playerNavigable.size > 1
             ? "ВЫБЕРИ ОДИН ИЗ ПУТЕЙ"
-            : playerOut.size === 1
+            : playerNavigable.size === 1
               ? "ВЫБЕРИ СЛЕДУЮЩИЙ УЗЕЛ"
               : "ПУТЬ ЗАВЕРШЁН"}
         </div>

@@ -482,4 +482,41 @@ describe("MapScreen: маршрут события кампании", () => {
     expect(html).toContain("Броневой бастион")
     expect(html).toContain("КУПИТЬ (40 💎)")
   })
+
+  it("рендерит кнопку центрирования камеры и поддержку свободного перетаскивания карты", () => {
+    const map = generateCampaignMap(541)
+    const player = map.nodes.find((node) => node.id === map.startId)!
+    const nextNode = map.nodes.find((node) => node.tier === 1)!
+    const hud = {
+      map: {
+        ...map,
+        playerId: nextNode.id,
+        visited: [player.id, nextNode.id],
+        visible: [player.id, nextNode.id],
+        navigable: [player.id],
+        minibosses: {},
+      },
+      score: 0,
+      lives: 3,
+      best: 0,
+      coins: 0,
+      phase: "map",
+    } as unknown as HudData
+
+    const html = renderToStaticMarkup(
+      <MapScreen hud={hud} onMapNode={() => {}} onEventDismiss={() => {}} onMenu={() => {}} />
+    )
+
+    // Кнопка центрирования камеры на позиции игрока
+    expect(html).toContain('data-testid="recenter-camera-button"')
+    expect(html).toContain("МОЙ СЕКТОР")
+
+    // Контейнер с поддержкой перетаскивания полотна карты
+    expect(html).toContain("cursor-grab")
+    expect(html).toContain("select-none")
+
+    // Плашка свободного возврата назад в зачищенный сектор
+    expect(html).toContain("ВОЗВРАТ")
+    expect(html).toContain("border-emerald-400")
+  })
 })

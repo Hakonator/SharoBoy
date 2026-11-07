@@ -53,13 +53,67 @@ describe("сквозной цикл кампании по карте", () => {
     expect(view, "пока активен экран карты HUD обязан нести снимок карты").toBeTruthy()
     expect(view!.playerId).toBe(view!.startId)
     expect(view!.visited).toEqual([view!.startId])
-    // туман войны: видны ровно соседи текущего узла (развилка 2–4)
-    expect(view!.visible.length).toBeGreaterThanOrEqual(2)
-    expect(view!.visible.length).toBeLessThanOrEqual(4)
-    // ни один узел вне пути и его соседей не раскрыт
+    // туман войны: рассеивается на 2 шага вперед, а непосредственный переход — на 1 шаг
+    expect(view!.navigable!.length).toBeGreaterThanOrEqual(2)
+    expect(view!.navigable!.length).toBeLessThanOrEqual(4)
+    expect(view!.visible.length).toBeGreaterThanOrEqual(view!.navigable!.length)
+    // ни один узел вне зоны 2 шагов радара не раскрыт
     const revealed = new Set([...view!.visited, ...view!.visible])
     expect(revealed.size).toBeLessThan(view!.nodes.length)
 
+    g.destroy()
+  })
+
+  it("позволяет свободный возврат назад по зачищенным секторам без повторного боя", () => {
+    const { g, step } = makeEnv()
+    g.startGame()
+    step(2)
+    expect(g.phase).toBe("map")
+
+    const raw = g as unknown as {
+      campaign: CampaignMap
+      campaignPlayerId: number
+      campaignVisited: number[]
+    }
+    const map = raw.campaign
+    const startId = map.startId
+
+    // Находим боевой соседний узел
+    const nextIds = map.edges.filter((e) => e.from === startId).map((e) => e.to)
+    const combatNodeId = nextIds.find(
+      (id) =>
+        !map.nodes.find((n) => n.id === id)?.isEvent && !map.nodes.find((n) => n.id === id)?.isShop
+    )!
+
+    // Входим в боевой узел -> запускается бой
+    g.enterMapNode(combatNodeId)
+    step(2)
+    expect(g.phase).toBe("playing")
+    expect(raw.campaignPlayerId).toBe(combatNodeId)
+
+    // Зачищаем уровень (очищаем блоки, таймеры и промежуточный счёт)
+    g.blocks.length = 0
+    raw.bossSys.clear()
+    raw.transition = 0
+    raw.bannerTimer = 0
+    raw.countdown = 0
+    raw.minibosses.length = 0
+    raw.powers.length = 0
+    step(3)
+    if (g.intermediateScore) {
+      g.continueFromIntermediateScore()
+    }
+    // Возвращаемся на карту
+    expect(g.phase).toBe("map")
+    expect(raw.campaignVisited).toContain(combatNodeId)
+
+    // Теперь игрок стоит на combatNodeId и решает вернуться назад на startId:
+    g.enterMapNode(startId)
+    step(1)
+
+    // Перемещение произошло, но фаза осталась "map" (никакого повторного боя!)
+    expect(raw.campaignPlayerId).toBe(startId)
+    expect(g.phase).toBe("map")
     g.destroy()
   })
 
@@ -99,16 +153,23 @@ describe("сквозной цикл кампании по карте", () => {
       expect(outs.length, "у не-боссового узла обязан быть путь вперёд").toBeGreaterThan(0)
       // боевые узлы предпочтительнее: узлы-события не продвигают по ярусам,
       // а магазины открывают лавку
-      const battleOuts = outs.filter((id) => {
+      const unvisitedOuts = outs.filter((id) => !raw.campaignVisited.includes(id))
+      const battleOuts = unvisitedOuts.filter((id) => {
         const n = map.nodes.find((node) => node.id === id)!
         return !n.isEvent && !n.isShop
       })
-      const targetId = battleOuts.length ? battleOuts[0] : outs[0]
+      const targetId = battleOuts.length
+        ? battleOuts[0]
+        : unvisitedOuts.length
+          ? unvisitedOuts[0]
+          : outs[0]
       const target = map.nodes.find((n) => n.id === targetId)!
       expect(target).toBeTruthy()
 
       // несоседний узел игнорируется (позиция игрока не меняется)
-      const far = map.nodes.find((n) => n.id !== from && !outs.includes(n.id))
+      const far = map.nodes.find(
+        (n) => n.id !== from && !outs.includes(n.id) && !raw.campaignVisited.includes(n.id)
+      )
       if (far) {
         g.enterMapNode(far.id)
         expect(raw.campaignPlayerId, "несоседний узел не должен открываться").toBe(from)
@@ -183,9 +244,9 @@ describe("сквозной цикл кампании по карте", () => {
         expect(g.phase, "обычный узел возвращает на карту").toBe("map")
         expect(raw.campaignPlayerId).toBe(battleNode.id)
         expect(raw.campaignVisited).toContain(battleNode.id)
-        expect(raw.campaignVisible).toEqual(
-          map.edges.filter((e) => e.from === battleNode.id).map((e) => e.to)
-        )
+        for (const outId of map.edges.filter((e) => e.from === battleNode.id).map((e) => e.to)) {
+          expect(raw.campaignVisible).toContain(outId)
+        }
         expect(hudLog[hudLog.length - 1].map?.playerId).toBe(battleNode.id)
       }
     }
@@ -242,16 +303,27 @@ describe("сквозной цикл кампании по карте", () => {
       // приоритет событиям: гарантируем, что телепорты реально прогоняются.
       // Уже посещённые события пропускаем — иначе пинг-понг «событие↔узел»:
       // телепорт возвращается в узел, из которого снова вход в то же событие.
-      const evOuts = outs.filter(
-        (id) => map.nodes.find((n) => n.id === id)!.isEvent && !raw.campaignVisited.includes(id)
-      )
-      const battleOuts = outs.filter((id) => {
+      const unvisitedOuts = outs.filter((id) => !raw.campaignVisited.includes(id))
+      const evOuts = unvisitedOuts.filter((id) => map.nodes.find((n) => n.id === id)!.isEvent)
+      const battleOuts = unvisitedOuts.filter((id) => {
         const n = map.nodes.find((node) => node.id === id)!
         return !n.isEvent && !n.isShop
       })
-      const targetId = evOuts.length ? evOuts[0] : battleOuts.length ? battleOuts[0] : outs[0]
+      const targetId = evOuts.length
+        ? evOuts[0]
+        : battleOuts.length
+          ? battleOuts[0]
+          : unvisitedOuts.length
+            ? unvisitedOuts[0]
+            : outs[0]
       const target = map.nodes.find((n) => n.id === targetId)!
+      const wasVisited = raw.campaignVisited.includes(targetId)
       g.enterMapNode(targetId)
+
+      // Свободный возврат по зачищенным секторам не начинает бой
+      if (wasVisited && g.phase === "map") {
+        continue
+      }
 
       if (target.isShop) {
         expect(g.phase).toBe("map")

@@ -10,7 +10,7 @@ import {
   EVENT_MAX_BACK_TIERS,
   getActTerminalTier,
 } from "../campaignMapLayout"
-import { nodeById, outgoingIds, visibleFrom, isAdjacent } from "../campaignMap"
+import { nodeById, visibleFrom, navigableFrom, isAdjacent } from "../campaignMap"
 import { daySeed } from "../utils"
 import type { LevelSpec } from "../levels"
 import type { CampaignMapView, CampaignNode } from "../campaignMap"
@@ -91,7 +91,7 @@ export function startCampaignMap(g: Game) {
   g.bossCleanHits = 0
   g.campaignPlayerId = g.campaign.startId
   g.campaignVisited = [g.campaign.startId]
-  g.campaignVisible = visibleFrom(g.campaign, g.campaignPlayerId)
+  g.campaignVisible = visibleFrom(g.campaign, g.campaignPlayerId, g.campaignVisited)
   g.onBossNode = false
   g.activeBossKind = null
   g.bossTransmission = null
@@ -185,20 +185,35 @@ export function checkAndTriggerStoryTerminal(g: Game, node: CampaignNode): boole
 /** Клик по узлу карты: переход разрешён только в узел, соседний с текущим. */
 export function enterMapNode(g: Game, id: number) {
   if (g.phase !== "map" || !g.campaign) return
-  if (!isAdjacent(g.campaign, g.campaignPlayerId, id)) return
+  if (!isAdjacent(g.campaign, g.campaignPlayerId, id, g.campaignVisited)) return
   const node = nodeById(g.campaign, id)
   if (!node) return
   g.intermediateScore = null
   g.intermediateScoreContinue = null
   g.sfx.ensure()
   g.sfx.ui()
+
+  const alreadyVisited = g.campaignVisited.includes(id)
   g.campaignPlayerId = id
-  if (!g.campaignVisited.includes(id)) g.campaignVisited.push(id)
+  if (!alreadyVisited) g.campaignVisited.push(id)
+  g.campaignVisible = visibleFrom(g.campaign, id, g.campaignVisited)
+
+  // Свободный возврат назад (backtracking): по уже зачищенным секторам перемещаемся
+  // без повторного принудительного боя
+  if (alreadyVisited) {
+    if (node.isShop) {
+      g.campaignShop = openCampaignShop(g, node.id, node.name, node.tier)
+      g.sfx.power()
+    }
+    g.phase = "map"
+    pushHud(g)
+    return
+  }
+
   if (node.isEvent) {
     if (g.campaignSpentEvents.includes(id)) {
       // стихия уже сработала однажды: повторный вход — обычный бой в этой
       // зоне (иначе узел-«бутылочное горлышко» телепортировал бы вечно)
-      g.campaignVisible = visibleFrom(g.campaign, id)
       if (checkAndTriggerStoryTerminal(g, node)) return
       startMapBattle(g, node)
       return
@@ -209,13 +224,11 @@ export function enterMapNode(g: Game, id: number) {
   }
   if (node.isShop) {
     g.campaignShop = openCampaignShop(g, node.id, node.name, node.tier)
-    g.campaignVisible = visibleFrom(g.campaign, id)
     g.phase = "map"
     g.sfx.power()
     pushHud(g)
     return
   }
-  g.campaignVisible = visibleFrom(g.campaign, id)
   if (checkAndTriggerStoryTerminal(g, node)) return
   startMapBattle(g, node)
 }
@@ -252,7 +265,7 @@ export function resolveCampaignEvent(g: Game, node: CampaignNode) {
     }
     // редкий случай: окно из 3 зон съедено цепочкой событий — стихия стихла,
     // игрок остаётся на месте и идёт дальше с этого узла
-    g.campaignVisible = visibleFrom(g.campaign, node.id)
+    g.campaignVisible = visibleFrom(g.campaign, node.id, g.campaignVisited)
     g.phase = "map"
     applyTrack(g)
     pushHud(g)
@@ -297,7 +310,7 @@ export function dismissCampaignEvent(g: Game) {
     if (battleNode) {
       g.campaignPlayerId = pendingBattleId
       if (!g.campaignVisited.includes(pendingBattleId)) g.campaignVisited.push(pendingBattleId)
-      g.campaignVisible = visibleFrom(g.campaign, pendingBattleId)
+      g.campaignVisible = visibleFrom(g.campaign, pendingBattleId, g.campaignVisited)
       startMapBattle(g, battleNode)
       return
     }
@@ -309,7 +322,7 @@ export function dismissCampaignEvent(g: Game) {
   }
   if (target < 0) {
     // Игрок остался на текущем узле (результат выбора в событии)
-    g.campaignVisible = visibleFrom(g.campaign, g.campaignPlayerId)
+    g.campaignVisible = visibleFrom(g.campaign, g.campaignPlayerId, g.campaignVisited)
     pushHud(g)
     return
   }
@@ -320,7 +333,7 @@ export function dismissCampaignEvent(g: Game) {
   }
   g.campaignPlayerId = target
   if (!g.campaignVisited.includes(target)) g.campaignVisited.push(target)
-  g.campaignVisible = visibleFrom(g.campaign, target)
+  g.campaignVisible = visibleFrom(g.campaign, target, g.campaignVisited)
   if (checkAndTriggerStoryTerminal(g, node)) return
   startMapBattle(g, node)
 }
@@ -329,7 +342,7 @@ export function dismissCampaignEvent(g: Game) {
 export function enterNextNodeOnAction(g: Game) {
   if (g.intermediateScore) return
   if (!g.campaign || g.campaignEventData || g.campaignEvent) return
-  const next = outgoingIds(g.campaign, g.campaignPlayerId)
+  const next = navigableFrom(g.campaign, g.campaignPlayerId, g.campaignVisited)
   if (next.length === 1) enterMapNode(g, next[0])
 }
 
@@ -491,6 +504,7 @@ export function currentMapView(g: Game): CampaignMapView | null {
     playerId: g.campaignPlayerId,
     visited: [...g.campaignVisited],
     visible: [...g.campaignVisible],
+    navigable: navigableFrom(map, g.campaignPlayerId, g.campaignVisited),
     minibosses: { ...g.campaignMbSeen },
     ...(g.campaignEvent && g.campaignEventTarget >= 0
       ? { eventTargetId: g.campaignEventTarget }

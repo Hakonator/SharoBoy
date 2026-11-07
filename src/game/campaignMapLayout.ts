@@ -85,6 +85,18 @@ export const SHOP_NAMES = ["ТОРГОВЕЦ", "ЛАВКА ГЛУБИН", "ПО�
 /** Имена элитных узлов-испытаний. */
 export const CHALLENGE_NAMES = ["ИСПЫТАНИЕ", "АРЕНА БЕЗДНЫ", "ЛОГОВО СТРАЖА", "ЦИХЛИДА-ХИЩНИК"]
 
+/** Имена тупиковых боковых карманов и отсеков станции «СФЕРА-1080». */
+export const SIDE_POCKET_NAMES = [
+  "ОТСЕК СХРОНА",
+  "ТЕХНИЧЕСКИЙ ШЛЮЗ",
+  "ЛАБОРАТОРИЯ",
+  "СКЛАДСКОЙ КАРМАН",
+  "ТУПИКОВЫЙ КОРРИДОР",
+  "КАРМАН БЕЗДНЫ",
+  "ОТВЕТВЛЕНИЕ",
+  "СЕКРЕТНЫЙ ШЛЮЗ",
+]
+
 /**
  * Тексты событий-телепортов (подводная тематика); плейсхолдер {place}
  * заменяется на название локации в кавычках; так имя не нужно склонять.
@@ -112,36 +124,36 @@ export function generateCampaignMap(seedIn: number, tiers = MAP_TIERS): Campaign
 
   const nodes: CampaignNode[] = []
   const perTier: number[][] = []
+  const perTierMain: number[][] = []
+  const sidePocketEdges: CampaignEdge[] = []
   let id = 0
+  let sidePocketCount = 0
 
-  for (let t = 0; t < tiers; t++) {
+  // 1) Генерируем основные узлы и боковые карманы для всех ярусов до предбоссового
+  for (let t = 0; t < tiers - 1; t++) {
     const row: number[] = []
+    const mainRow: number[] = []
     let tierHasShop = false
 
     for (let i = 0; i < widths[t]; i++) {
-      const isBoss = t === tiers - 1 || (tiers >= 28 && (t === 9 || t === 19))
-      const bossVariant = isBoss
-        ? pickBossVariant(seed + id * 7919, t <= 9 ? 0 : t <= 19 ? 1 : 2)
-        : undefined
+      const isActBoss = tiers >= 28 && (t === 9 || t === 19)
+      const bossVariant = isActBoss ? pickBossVariant(seed + id * 7919, t <= 9 ? 0 : 1) : undefined
       const bossKind = bossVariant?.kind
 
-      const isEvent = !isBoss && t > 1 && rng() < EVENT_NODE_CHANCE
-
-      // Магазины начинаются с 4-го яруса и только если в ярусе есть альтернативные узлы
+      const isEvent = !isActBoss && t > 1 && rng() < EVENT_NODE_CHANCE
       const canBeShop =
-        !isBoss && !isEvent && t >= 4 && t < tiers - 2 && widths[t] > 1 && !tierHasShop
+        !isActBoss && !isEvent && t >= 4 && t < tiers - 2 && widths[t] > 1 && !tierHasShop
       const isShop = canBeShop && rng() < SHOP_NODE_CHANCE
       if (isShop) tierHasShop = true
-      // Испытания (элитные боевые узлы с повышенной сложностью и наградой)
-      const isChallenge = !isBoss && !isEvent && !isShop && t >= 3 && rng() < CHALLENGE_NODE_CHANCE
+
+      const isChallenge =
+        !isActBoss && !isEvent && !isShop && t >= 3 && rng() < CHALLENGE_NODE_CHANCE
       const challenge = isChallenge ? createCampaignChallenge(seed + id * 7919, t) : undefined
 
-      const name = isBoss
+      const name = isActBoss
         ? t === 9
           ? `БОСС: АКТ I (${bossVariant!.name})`
-          : t === 19
-            ? `БОСС: АКТ II (${bossVariant!.name})`
-            : `ФИНАЛЬНЫЙ БОСС: ${bossVariant!.name}`
+          : `БОСС: АКТ II (${bossVariant!.name})`
         : isEvent
           ? GENERAL_EVENT_NAMES[Math.floor(rng() * GENERAL_EVENT_NAMES.length)]
           : isShop
@@ -153,9 +165,9 @@ export function generateCampaignMap(seedIn: number, tiers = MAP_TIERS): Campaign
       nodes.push({
         id,
         tier: t,
-        x: 0, // колонки выставляет layoutTiers после генерации ярусов
-        y: 0.5, // точная вертикаль считается после связывания ярусов
-        isBoss,
+        x: 0,
+        y: 0.5,
+        isBoss: isActBoss,
         isEvent,
         isShop,
         isChallenge,
@@ -164,14 +176,143 @@ export function generateCampaignMap(seedIn: number, tiers = MAP_TIERS): Campaign
         name,
       })
       row.push(id)
+      mainRow.push(id)
       id++
     }
+
+    // Добавление бокового тупикового кармана для яруса t (ветка от яруса t-1)
+    const isActBossTier = tiers >= 28 && (t === 9 || t === 19)
+    if (t >= 2 && !isActBossTier && widths[t] <= 3 && perTierMain[t - 1]?.length > 0) {
+      const wantPocket = rng() < 0.35 || (t >= 20 && sidePocketCount < 3)
+      if (wantPocket) {
+        const hostId = perTierMain[t - 1][Math.floor(rng() * perTierMain[t - 1].length)]
+        const pocketId = id++
+        const roll = rng()
+        const isShop = t >= 4 && roll < 0.2
+        const isChallenge = !isShop && t >= 3 && roll < 0.45
+        const isEvent = !isShop && !isChallenge && roll < 0.7
+        const challenge = isChallenge
+          ? createCampaignChallenge(seed + pocketId * 7919, t)
+          : undefined
+        const name = isShop
+          ? SHOP_NAMES[Math.floor(rng() * SHOP_NAMES.length)]
+          : isEvent
+            ? GENERAL_EVENT_NAMES[Math.floor(rng() * GENERAL_EVENT_NAMES.length)]
+            : isChallenge
+              ? CHALLENGE_NAMES[Math.floor(rng() * CHALLENGE_NAMES.length)]
+              : SIDE_POCKET_NAMES[Math.floor(rng() * SIDE_POCKET_NAMES.length)]
+
+        nodes.push({
+          id: pocketId,
+          tier: t,
+          x: 0,
+          y: 0.5,
+          isBoss: false,
+          isEvent,
+          isShop,
+          isChallenge,
+          isSidePocket: true,
+          challenge,
+          name,
+        })
+        row.push(pocketId)
+        sidePocketEdges.push({ from: hostId, to: pocketId })
+        sidePocketCount++
+      }
+    }
+
     perTier.push(row)
+    perTierMain.push(mainRow)
   }
 
-  const edges = linkTiers(rng, perTier)
+  // 2) Финальный босс (всегда последний узел в nodes и perTier)
+  const finalBossTier = tiers - 1
+  const finalBossVariant = pickBossVariant(seed + id * 7919, 2)
+  const finalBossId = id++
+  nodes.push({
+    id: finalBossId,
+    tier: finalBossTier,
+    x: 0,
+    y: 0.5,
+    isBoss: true,
+    isEvent: false,
+    bossKind: finalBossVariant.kind,
+    name: `ФИНАЛЬНЫЙ БОСС: ${finalBossVariant.name}`,
+  })
+  perTier.push([finalBossId])
+  perTierMain.push([finalBossId])
+
+  // 3) Связываем магистраль от яруса к ярусу и добавляем рёбра боковых карманов
+  const edges = [...linkTiers(rng, perTierMain), ...sidePocketEdges]
+
   layoutTiers(perTier, nodes)
   assignYs(rng, perTier, edges, nodes)
+
+  // 4) Переназначаем родителей боковых карманов на ближайший узел по Y и добавляем возврат
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  for (const e of sidePocketEdges) {
+    const pocket = byId.get(e.to)
+    if (!pocket) continue
+    const t = pocket.tier
+    if (t > 0 && perTierMain[t - 1]?.length > 0) {
+      let bestHost = e.from
+      let minDy = Math.abs(byId.get(bestHost)!.y - pocket.y)
+      for (const cand of perTierMain[t - 1]) {
+        const dy = Math.abs(byId.get(cand)!.y - pocket.y)
+        if (dy < minDy) {
+          minDy = dy
+          bestHost = cand
+        }
+      }
+      e.from = bestHost
+      if (!edges.some((edge) => edge.from === e.to && edge.to === bestHost)) {
+        edges.push({ from: e.to, to: bestHost })
+      }
+    }
+  }
+
+  // 5) Поперечные коридоры и циклы (после назначения Y, чтобы гарантировать близость)
+  for (let t = 1; t < tiers - 1; t++) {
+    const isActBossTier = tiers >= 28 && (t === 9 || t === 19)
+    if (isActBossTier) continue
+    const tierNodes = perTier[t]
+    if (tierNodes.length >= 2) {
+      // Сортируем узлы яруса по Y — соседние в массиве узлы геометрически близки
+      const sorted = [...tierNodes].sort((a, b) => byId.get(a)!.y - byId.get(b)!.y)
+      if (rng() < 0.45 || t === 2) {
+        for (let i = 0; i < sorted.length - 1; i++) {
+          const from = sorted[i]
+          const to = sorted[i + 1]
+          const dy = Math.abs(byId.get(from)!.y - byId.get(to)!.y)
+          if (dy <= 0.45) {
+            if (
+              !edges.some(
+                (edge) =>
+                  (edge.from === from && edge.to === to) || (edge.from === to && edge.to === from)
+              )
+            ) {
+              edges.push({ from, to })
+              break
+            }
+          }
+        }
+      }
+
+      // Петлевой коридор возврата на предыдущий ярус (обратная петля станции)
+      if (rng() < 0.15 && t >= 3 && perTier[t - 1].length >= 2) {
+        const from = sorted[0]
+        const parentCandidate = perTier[t - 1].find(
+          (p) => Math.abs(byId.get(from)!.y - byId.get(p)!.y) <= 0.45
+        )
+        if (
+          parentCandidate !== undefined &&
+          !edges.some((edge) => edge.from === from && edge.to === parentCandidate)
+        ) {
+          edges.push({ from, to: parentCandidate })
+        }
+      }
+    }
+  }
 
   return {
     seed,
@@ -179,7 +320,7 @@ export function generateCampaignMap(seedIn: number, tiers = MAP_TIERS): Campaign
     nodes,
     edges,
     startId: perTier[0][0],
-    bossId: nodes[nodes.length - 1].id,
+    bossId: finalBossId,
   }
 }
 
@@ -246,7 +387,7 @@ function assignYs(
     // цель: середина родителей + лёгкий диагональный дрейф вверх/вниз
     const targets = new Map<number, number>()
     for (const id of perTier[t]) {
-      const parents = parentsOf.get(id) ?? []
+      const parents = (parentsOf.get(id) ?? []).filter((p) => (byId.get(p)?.tier ?? 0) < t)
       const base = parents.length
         ? parents.reduce((s, p) => s + byId.get(p)!.y, 0) / parents.length
         : 0.5

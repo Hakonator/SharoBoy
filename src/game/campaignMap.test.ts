@@ -5,11 +5,14 @@ import {
   MIN_BRANCHES,
   generateCampaignMap,
   getActTerminalTier,
+  hasCycles,
   incomingIds,
   isAdjacent,
+  navigableFrom,
   nodeById,
   outgoingIds,
   visibleFrom,
+  SIDE_POCKET_NAMES,
   type CampaignMap,
 } from "./campaignMap"
 import { EVENT_NAMES } from "./campaignMapLayout"
@@ -54,22 +57,21 @@ describe("generateCampaignMap", () => {
       // ярусы обычных боёв (кроме узлов боссов актов) не уже двух узлов (развилка выбора 2–4)
       for (let t = 1; t < map.tiers - 1; t++) {
         if (t === 9 || t === 19) {
-          expect(map.nodes.filter((n) => n.tier === t).length).toBe(1)
+          expect(map.nodes.filter((n) => n.tier === t && !n.isSidePocket).length).toBe(1)
         } else {
           expect(map.nodes.filter((n) => n.tier === t).length).toBeGreaterThanOrEqual(2)
         }
       }
 
-      // ветвление: у обычного узла 2..4 исходящих, у финального босса — ни одного
+      // ветвление магистрали: у обычного узла магистрали 2..4 исходящих, у босса — ни одного
       for (const n of map.nodes) {
         const out = outgoingIds(map, n.id)
-        if (n.id === map.bossId) {
-          expect(out).toHaveLength(0)
-        } else {
-          const nextWidth = map.nodes.filter((m) => m.tier === n.tier + 1).length
-          expect(out.length).toBeGreaterThanOrEqual(Math.min(MIN_BRANCHES, nextWidth))
-          expect(out.length).toBeLessThanOrEqual(MAX_BRANCHES)
+        if (n.id === map.bossId || n.isSidePocket) {
+          continue
         }
+        const nextWidth = map.nodes.filter((m) => m.tier === n.tier + 1 && !m.isSidePocket).length
+        expect(out.length).toBeGreaterThanOrEqual(Math.min(MIN_BRANCHES, nextWidth))
+        expect(out.length).toBeLessThanOrEqual(MAX_BRANCHES)
       }
 
       // достижимость от старта: у всех, кроме старта, есть родитель
@@ -79,64 +81,64 @@ describe("generateCampaignMap", () => {
         expect(incomingIds(map, n.id).length).toBeGreaterThanOrEqual(1)
       }
 
-      // рёбра ведут строго вправо (граф ацикличен, порядок ярусов сохраняется)
+      // граф содержит боковые тупиковые карманы станции и циклы
+      const pockets = map.nodes.filter((n) => n.isSidePocket)
+      expect(pockets.length).toBeGreaterThan(0)
+      for (const p of pockets) {
+        expect(
+          SIDE_POCKET_NAMES.includes(p.name) ||
+            ["ИСПЫТАНИЕ", "АРЕНА БЕЗДНЫ", "ЛОГОВО СТРАЖА", "ЦИХЛИДА-ХИЩНИК"].includes(p.name) ||
+            ["ТОРГОВЕЦ", "ЛАВКА ГЛУБИН", "ПОДВОДНЫЙ БАЗАР", "ТАЙНИК КОНТРАБАНДИСТА"].includes(
+              p.name
+            ) ||
+            EVENT_NAMES.includes(p.name)
+        ).toBe(true)
+      }
+      expect(hasCycles(map)).toBe(true)
+
+      // все рёбра соединяют существующие узлы
       for (const e of map.edges) {
         const from = nodeById(map, e.from)
         const to = nodeById(map, e.to)
         expect(from).toBeDefined()
         expect(to).toBeDefined()
-        expect(from!.tier).toBeLessThan(to!.tier)
       }
 
-      // от старта достижимы все узлы
+      // от старта достижимы все узлы и финальный босс
       expect(reachableFrom(map, map.startId).size).toBe(map.nodes.length)
-
-      // из каждого узла достижим босс (проверяем одним обратным обходом от босса за O(V+E))
-      const canReachBoss = new Set<number>()
-      const backQueue = [map.bossId]
-      while (backQueue.length > 0) {
-        const id = backQueue.pop()!
-        if (canReachBoss.has(id)) continue
-        canReachBoss.add(id)
-        for (const fromId of incomingIds(map, id)) {
-          if (!canReachBoss.has(fromId)) backQueue.push(fromId)
-        }
-      }
-      expect(canReachBoss.size).toBe(map.nodes.length)
-
-      // листья (без исходящих) — ровно один: финальный босс
-      const leaves = map.nodes.filter((n) => outgoingIds(map, n.id).length === 0)
-      expect(leaves.map((l) => l.id)).toEqual([map.bossId])
+      expect(reachableFrom(map, map.startId).has(map.bossId)).toBe(true)
     }
   }, 20000)
 
-  it("туман войны открывает ровно следующий шаг", () => {
+  it("туман войны рассеивается радаром на 2 шага и позволяет свободный возврат назад", () => {
     for (let seed = 1; seed <= 40; seed++) {
       const map = generateCampaignMap(seed)
 
-      // из старта видны только узлы второго яруса
+      // из старта видны узлы 1-го и 2-го ярусов (радар радиуса 2)
       const first = visibleFrom(map, map.startId)
-      expect(first.length).toBeGreaterThanOrEqual(MIN_BRANCHES)
-      expect(first.length).toBeLessThanOrEqual(MAX_BRANCHES)
-      for (const id of first) {
-        expect(nodeById(map, id)!.tier).toBe(1)
+      const t1Nodes = map.nodes.filter((n) => n.tier === 1)
+      const t2Nodes = map.nodes.filter((n) => n.tier === 2)
+      for (const n of t1Nodes) expect(first).toContain(n.id)
+      expect(first.some((id) => t2Nodes.some((n) => n.id === id))).toBe(true)
+
+      // доступные для непосредственного перехода узлы (1 шаг)
+      const navFirst = navigableFrom(map, map.startId)
+      for (const id of navFirst) {
         expect(isAdjacent(map, map.startId, id)).toBe(true)
       }
-      // стоять на месте нельзя, ходьба по своему же узлу недоступна
       expect(isAdjacent(map, map.startId, map.startId)).toBe(false)
 
-      // идём к боссу: пока не дошли до предпоследнего яруса, босса не видно
-      let cur = map.startId
-      let node = nodeById(map, cur)!
-      while (node.tier < map.tiers - 2) {
-        const next = visibleFrom(map, cur)
-        expect(next.length).toBeGreaterThanOrEqual(1)
-        for (const id of next) expect(nodeById(map, id)!.id === map.bossId).toBe(false)
-        cur = next[0]
-        node = nodeById(map, cur)!
-      }
-      // с последнего обычного яруса босс обязан открыться
-      expect(visibleFrom(map, cur)).toContain(map.bossId)
+      // Симуляция перехода на узел 1-го яруса и свободного возврата назад:
+      const t1Target = navFirst.find((id) => nodeById(map, id)?.tier === 1)!
+      const visited = [map.startId, t1Target]
+
+      // С узла t1Target игрок может свободно вернуться назад на startId
+      const navT1 = navigableFrom(map, t1Target, visited)
+      expect(navT1).toContain(map.startId)
+      expect(isAdjacent(map, t1Target, map.startId, visited)).toBe(true)
+
+      // Но если старт не был бы посещён, обратный переход запрещён
+      expect(isAdjacent(map, t1Target, map.startId, [t1Target])).toBe(false)
     }
   })
 
