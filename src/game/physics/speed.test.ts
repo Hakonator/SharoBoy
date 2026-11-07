@@ -46,6 +46,15 @@ describe("ballSpeedMult", () => {
     )
     expect(BIG_BALL_SPEED_MULT).toBe(0.9)
   })
+
+  it("хроно-демпфер снижает скорость пропорционально своему множителю (T-076)", () => {
+    expect(
+      ballSpeedMult({ slow: false, fast: false, cleared: 0, chronoDamperMult: 0.7 })
+    ).toBeCloseTo(0.7)
+    expect(
+      ballSpeedMult({ slow: false, fast: true, cleared: 0, chronoDamperMult: 0.85 })
+    ).toBeCloseTo(FAST_SPEED_MULT * 0.85)
+  })
 })
 
 describe("baseBallRadius (Гравитационное ядро)", () => {

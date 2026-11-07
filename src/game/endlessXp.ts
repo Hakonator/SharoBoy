@@ -7,7 +7,11 @@
  */
 
 import type { Game } from "./game"
-import { rollDraftOptions } from "./endlessDraft"
+import {
+  ENDLESS_MUTATIONS,
+  type EndlessMutationId,
+  rollEndlessMutationOptions,
+} from "./endlessMutations"
 import { pushHud } from "./game/hudSync"
 import type { EndlessXpState } from "./types"
 
@@ -109,14 +113,19 @@ export function gainEndlessXp(g: Game, amount: number): GainXpResult {
  */
 export function openLevelUpDraft(g: Game, level = g.endlessXp?.level ?? 1): boolean {
   if (g.mode !== "endless") return false
-  const taken = g.draftModifiers ?? []
-  const options = rollDraftOptions(g.draftSeed || 1, 1000 + level, taken)
-  if (options.length === 0) return false
+  g.endlessUpgrades = g.endlessUpgrades ?? {}
+  const optionCards = rollEndlessMutationOptions(g.draftSeed || 1, level, g.endlessUpgrades)
+  if (optionCards.length === 0) return false
+
+  const takenCards = Object.entries(g.endlessUpgrades)
+    .filter(([_, lvl]) => lvl > 0)
+    .map(([id, lvl]) => `${ENDLESS_MUTATIONS[id as EndlessMutationId]?.title ?? id} ★${lvl}`)
 
   g.waveDraft = {
     wave: g.wave,
-    options,
-    taken: [...taken],
+    options: optionCards.map((c) => c.id),
+    optionCards,
+    taken: takenCards,
     remainingPicks: 999,
     title: `🧬 СИНТЕЗ МУТАЦИЙ // УРОВЕНЬ ${level}`,
     subtitle: "Повышение уровня! Синтезируйте новую мутацию для усиления билда.",

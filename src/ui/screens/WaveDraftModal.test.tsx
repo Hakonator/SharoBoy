@@ -75,4 +75,57 @@ describe("WaveDraftModal (T-056)", () => {
     expect(html).toContain("УР. 4")
     expect(html).toContain("Синтез мутаций // Уровень 4")
   })
+
+  it("рендерит карточки уровневых мутаций со звёздами и дельтами (T-076)", () => {
+    const html = renderToStaticMarkup(
+      <WaveDraftModal
+        data={{
+          wave: 1,
+          options: ["kinetic_impulse", "chrono_damper"],
+          optionCards: [
+            {
+              id: "kinetic_impulse",
+              title: "Кинетический импульс",
+              desc: "Увеличивает базовый урон шара по блокам и боссам.",
+              icon: "💥",
+              currentLevel: 1,
+              nextLevel: 2,
+              maxLevel: 5,
+              deltaDesc: "Урон шара: 2 → 3 (+1)",
+              badgeColor: "#f97316",
+              stars: "★☆☆☆☆",
+            },
+            {
+              id: "chrono_damper",
+              title: "Хроно-демпфер",
+              desc: "Замедляет шар, конвертируя энергию в урон.",
+              icon: "⏳",
+              currentLevel: 0,
+              nextLevel: 1,
+              maxLevel: 4,
+              deltaDesc: "Скорость -8%, урон +25%",
+              badgeColor: "#06b6d4",
+              stars: "☆☆☆☆",
+            },
+          ],
+          taken: ["Кинетический импульс ★1"],
+          remainingPicks: 999,
+          level: 2,
+        }}
+        onPick={() => {}}
+      />
+    )
+
+    expect(html).toContain("wave-draft-option-kinetic_impulse")
+    expect(html).toContain("wave-draft-option-chrono_damper")
+    expect(html).toContain("Кинетический импульс")
+    expect(html).toContain("Хроно-демпфер")
+    expect(html).toContain("★☆☆☆☆")
+    expect(html).toContain("☆☆☆☆")
+    expect(html).toContain("Урон шара: 2 → 3 (+1)")
+    expect(html).toContain("Скорость -8%, урон +25%")
+    expect(html).toContain("Уровень: 1 → 2/5")
+    expect(html).toContain("АКТИВНЫЙ БИЛД:")
+    expect(html).toContain("Кинетический импульс ★1")
+  })
 })

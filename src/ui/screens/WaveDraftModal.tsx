@@ -1,20 +1,18 @@
 import { useEffect } from "react"
 
-import { CAMPAIGN_MODIFIERS_MAP } from "../../game/campaignModifiers"
+import { CAMPAIGN_MODIFIERS_MAP, type CampaignModifierId } from "../../game/campaignModifiers"
 import { DRAFT_MAX_PICKS } from "../../game/endlessDraft"
 import type { WaveDraftData } from "../../game/types"
 
 export interface WaveDraftModalProps {
   data: WaveDraftData
   /** Мутатор выбран; `null` — пропустить выбор. */
-  onPick: (id: WaveDraftData["options"][number] | null) => void
+  onPick: (id: string | null) => void
 }
 
 /**
- * Черновик мутаторов бесконечного режима (T-056): после каждой боссовой волны
- * игрок берёт один из трёх мутаторов. Карточки повторяют стиль
- * `CampaignModifiersModal`, но награда бонусов не показывается — в бесконечном
- * режиме мутаторы меняют только правила боя, множители очков не растут.
+ * Черновик мутаторов бесконечного режима (T-056, T-076): после каждой боссовой волны
+ * или повышения уровня игрок выбирает мутацию/улучшение билда.
  */
 export function WaveDraftModal({ data, onPick }: WaveDraftModalProps) {
   // Пропуск по Escape или выбор клавишами 1-3.
@@ -29,7 +27,11 @@ export function WaveDraftModal({ data, onPick }: WaveDraftModalProps) {
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [onPick, data.options])
 
-  const takenTitles = data.taken.map((id) => CAMPAIGN_MODIFIERS_MAP[id]?.title ?? id)
+  const takenTitles = data.taken.map((id) =>
+    typeof id === "string" && !CAMPAIGN_MODIFIERS_MAP[id as CampaignModifierId]
+      ? id
+      : (CAMPAIGN_MODIFIERS_MAP[id as CampaignModifierId]?.title ?? id)
+  )
 
   return (
     <div
@@ -64,7 +66,9 @@ export function WaveDraftModal({ data, onPick }: WaveDraftModalProps) {
 
         {takenTitles.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-foam/60">
-            <span className="hud-label text-purple-300">УЖЕ ВЗЯТО:</span>
+            <span className="hud-label text-purple-300">
+              {data.level ? "АКТИВНЫЙ БИЛД:" : "УЖЕ ВЗЯТО:"}
+            </span>
             {takenTitles.map((title) => (
               <span
                 key={title}
@@ -77,32 +81,71 @@ export function WaveDraftModal({ data, onPick }: WaveDraftModalProps) {
         )}
 
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {data.options.map((id, index) => {
-            const mod = CAMPAIGN_MODIFIERS_MAP[id]
-            if (!mod) return null
-            return (
-              <button
-                key={id}
-                type="button"
-                data-testid={`wave-draft-option-${id}`}
-                onClick={() => onPick(id)}
-                className="flex flex-col rounded-xl border border-purple-500/30 bg-deep/60 p-3 text-left shadow-sm transition-all hover:border-purple-400/70 hover:bg-purple-950/30 active:scale-95"
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl">{mod.icon}</span>
-                    <span className="font-display text-sm tracking-wide text-foam">
-                      {mod.title}
-                    </span>
+          {data.optionCards && data.optionCards.length > 0
+            ? data.optionCards.map((card, index) => (
+                <button
+                  key={card.id}
+                  type="button"
+                  data-testid={`wave-draft-option-${card.id}`}
+                  onClick={() => onPick(card.id)}
+                  className="flex flex-col justify-between rounded-xl border border-purple-500/30 bg-deep/60 p-3 text-left shadow-sm transition-all hover:border-cyan-400/70 hover:bg-purple-950/30 active:scale-95"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-2xl">{card.icon}</span>
+                        <div>
+                          <div className="font-display text-sm tracking-wide text-foam">
+                            {card.title}
+                          </div>
+                          <div className="font-mono text-xs tracking-wider text-amber-400">
+                            {card.stars ?? "☆☆☆☆☆"}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="hidden rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 font-mono text-[10px] text-purple-300 sm:inline-block">
+                        [{index + 1}]
+                      </span>
+                    </div>
+
+                    <div className="mt-2 rounded border border-cyan-400/30 bg-cyan-950/40 px-2 py-1 text-[11px] font-semibold text-cyan-200">
+                      {card.deltaDesc}
+                    </div>
+
+                    <p className="mt-1.5 text-xs text-foam/75">{card.desc}</p>
                   </div>
-                  <span className="hidden rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 font-mono text-[10px] text-purple-300 sm:inline-block">
-                    [{index + 1}]
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-foam/75">{mod.desc}</p>
-              </button>
-            )
-          })}
+
+                  <div className="mt-2 text-right text-[10px] text-foam/50">
+                    Уровень: {card.currentLevel} → {card.nextLevel}/{card.maxLevel}
+                  </div>
+                </button>
+              ))
+            : data.options.map((id, index) => {
+                const mod = CAMPAIGN_MODIFIERS_MAP[id as CampaignModifierId]
+                if (!mod) return null
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`wave-draft-option-${id}`}
+                    onClick={() => onPick(id)}
+                    className="flex flex-col rounded-xl border border-purple-500/30 bg-deep/60 p-3 text-left shadow-sm transition-all hover:border-purple-400/70 hover:bg-purple-950/30 active:scale-95"
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-2xl">{mod.icon}</span>
+                        <span className="font-display text-sm tracking-wide text-foam">
+                          {mod.title}
+                        </span>
+                      </div>
+                      <span className="hidden rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 font-mono text-[10px] text-purple-300 sm:inline-block">
+                        [{index + 1}]
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-foam/75">{mod.desc}</p>
+                  </button>
+                )
+              })}
         </div>
 
         <div className="mt-4 flex items-center justify-between border-t border-purple-500/20 pt-3">

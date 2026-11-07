@@ -7,6 +7,8 @@ import { DRAFT_MAX_PICKS } from "./endlessDraft"
 import type { Game } from "./game"
 import { togglePause } from "./game/modes"
 import { advanceEndlessWave, gameModifiers, openWaveDraft, pickWaveDraft } from "./game/runFlow"
+import { makePhysicsHost } from "./game/hosts"
+import { openLevelUpDraft } from "./endlessXp"
 import { onLevelCleared } from "./game/runFlow"
 import { update } from "./game/updateStep"
 
@@ -224,5 +226,33 @@ describe("Черновик мутаторов бесконечного режи�
     // Бой не завершён экраном победы
     expect(game.intermediateScore).toBeNull()
     expect(game.phase).toBe("playing")
+  })
+
+  it("прокачивает мутации через Level Up и применяет эффект Хроно-демпфера (T-076)", () => {
+    const game = endlessEnv()
+    expect(game.endlessUpgrades).toEqual({})
+
+    // Открываем Level Up драфт для уровня 2
+    openLevelUpDraft(game, 2)
+    expect(game.waveDraft).toBeTruthy()
+    expect(game.waveDraft?.optionCards).toBeDefined()
+    expect(game.waveDraft?.optionCards?.length).toBeGreaterThanOrEqual(1)
+
+    // Выбираем Хроно-демпфер
+    const res = pickWaveDraft(game, "chrono_damper")
+    expect(res).toBe(true)
+    expect(game.endlessUpgrades?.chrono_damper).toBe(1)
+
+    // Проверяем, что хост физики видит замедление шара и бонус урона
+    const physicsHost = makePhysicsHost(game)
+    expect(physicsHost.chronoDamperMult).toBeCloseTo(0.92)
+    expect(physicsHost.debugBallDamage).toBe(Math.round(1 * 1.25))
+
+    // Прокачиваем Кинетический импульс
+    openLevelUpDraft(game, 3)
+    pickWaveDraft(game, "kinetic_impulse")
+    expect(game.endlessUpgrades?.kinetic_impulse).toBe(1)
+    // Урон = Math.round((1 + 1) * 1.25) = Math.round(2.5) = 3
+    expect(physicsHost.debugBallDamage).toBe(3)
   })
 })

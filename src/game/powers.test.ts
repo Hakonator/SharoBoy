@@ -175,6 +175,22 @@ describe("PowersSystem — неигровая HUD-зона сверху", () => 
       expect(g.powers[0].x).toBeGreaterThan(300)
     })
 
+    it("дистанционный магнит биогеля притягивает xp_coin при активном радиусе (T-076)", () => {
+      const g = makeWorld({
+        time: 5,
+        magnetUntil: 0, // обычный магнит выключен
+        biogelMagnetRadius: 260, // активен перк Магнит биогеля ур. 3
+        paddle: { x: 400, y: 800, w: 100, baseW: 100, h: 20, vx: 0, squash: 0 },
+        powers: [{ x: 300, y: 700, vy: 130, type: "xp_coin", t: 0 }],
+        paddleShape: () => "flat",
+      })
+      const sys = new PowersSystem(g)
+
+      expect(g.powers[0].x).toBe(300)
+      sys.updatePowers(0.1)
+      expect(g.powers[0].x).toBeGreaterThan(300)
+    })
+
     it("ловля xp_coin ракеткой помечает его подобранным и применяет эффект", () => {
       let gained = 0
       const g = makeWorld({

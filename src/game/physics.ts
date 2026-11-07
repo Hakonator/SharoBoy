@@ -183,6 +183,8 @@ export interface PhysicsWorld {
   pushHud(): void
   /** Множитель урона шара (отладка: увеличивается клавишей NumpadSubtract). */
   readonly debugBallDamage: number
+  /** Множитель скорости мяча под эффектом мутации «Хроно-демпфер» (T-076). */
+  readonly chronoDamperMult?: number
 }
 
 export class Physics {
@@ -425,6 +427,7 @@ export class Physics {
       fast: g.fastActive(),
       big: g.bigActive(),
       cleared: 1 - g.blocks.length / g.blocksInitial,
+      chronoDamperMult: g.chronoDamperMult,
     })
     const cur = Math.hypot(ball.vx, ball.vy) || 1
     const target = ball.speed * mult * specialSpeedMult(ball)

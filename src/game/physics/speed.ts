@@ -31,6 +31,8 @@ export interface SpeedMode {
   big?: boolean
   /** Доля зачищенных блоков уровня, 0..1 (сверх — обрезается). */
   cleared: number
+  /** Множитель замедления от мутации «Хроно-демпфер» в бесконечном режиме (T-076). */
+  chronoDamperMult?: number
 }
 
 /** Полный множитель фактической скорости шара к его номиналу (ball.speed). */
@@ -38,7 +40,8 @@ export function ballSpeedMult(m: SpeedMode): number {
   const ramp = 1 + clamp(m.cleared, 0, 1) * CLEAR_RAMP_MAX
   const base = m.slow ? SLOW_SPEED_MULT : m.fast ? FAST_SPEED_MULT : 1
   const bigMult = m.big ? BIG_BALL_SPEED_MULT : 1
-  return base * bigMult * ramp
+  const chrono = m.chronoDamperMult ?? 1
+  return base * bigMult * ramp * chrono
 }
 
 /** Единый расчёт базового радиуса шара с учётом эффекта «Гравитационное ядро». */

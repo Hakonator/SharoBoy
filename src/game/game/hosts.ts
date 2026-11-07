@@ -26,6 +26,13 @@ import {
 } from "../synergies"
 import { triggerHaptic } from "../haptics"
 import { gainEndlessXp, getBlockDestructionXp } from "../endlessXp"
+import {
+  getBiogelCatalystDropBonus,
+  getBiogelMagnetRadius,
+  getChronoDamperDamageMultiplier,
+  getChronoDamperSpeedMultiplier,
+  getKineticImpulseDamageBonus,
+} from "../endlessMutations"
 
 import { addCoins } from "./progress"
 import { pushHud } from "./hudSync"
@@ -262,7 +269,11 @@ export function makePowersHost(g: Game): PowersWorld {
       }
     },
     get xpCoinChance() {
-      return 0.25
+      const catalystBonus = getBiogelCatalystDropBonus(g.endlessUpgrades?.biogel_catalyst ?? 0)
+      return Math.min(1.0, 0.25 + catalystBonus)
+    },
+    get biogelMagnetRadius() {
+      return getBiogelMagnetRadius(g.endlessUpgrades?.biogel_magnet ?? 0)
     },
     addScore: (n, x, y, color, size) => addScore(g, n, x, y, color, size),
     isIronman: () => hasModifier(gameModifiers(g), "ironman"),
@@ -319,7 +330,13 @@ export function makePhysicsHost(g: Game): PhysicsWorld {
       return blockSpawnTop(g)
     },
     get debugBallDamage() {
-      return g.debugBallDamage
+      const baseDmg = g.debugBallDamage
+      const kineticBonus = getKineticImpulseDamageBonus(g.endlessUpgrades?.kinetic_impulse ?? 0)
+      const chronoMult = getChronoDamperDamageMultiplier(g.endlessUpgrades?.chrono_damper ?? 0)
+      return Math.round((baseDmg + kineticBonus) * chronoMult)
+    },
+    get chronoDamperMult() {
+      return getChronoDamperSpeedMultiplier(g.endlessUpgrades?.chrono_damper ?? 0)
     },
     paddle: g.paddle,
     get blocksInitial() {

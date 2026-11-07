@@ -387,6 +387,10 @@ export class Game {
   endlessXp: EndlessXpState | null = null
   /** Очередь нераскрытых повышений уровней (если игрок набрал сразу несколько). */
   endlessPendingLevelUps = 0
+  /** Активные уровневые мутации в бесконечном режиме (T-076). */
+  endlessUpgrades: Record<string, number> = {}
+  /** Таймер регенерации силового щита мутацией «Энергетический буфер». */
+  endlessShieldTimer = 0
   /** Сид забега для детерминированного черновика (фиксируется на старте). */
   draftSeed = 0
   /** Волна, для которой выбор уже выдан (защита от повторного открытия). */
@@ -649,7 +653,7 @@ export class Game {
     pushHud(this)
   }
   /** Выбор мутатора в черновике бесконечного режима (T-056); null — пропустить. */
-  pickWaveDraft(pick: CampaignModifierId | null): boolean {
+  pickWaveDraft(pick: CampaignModifierId | string | null): boolean {
     return pickWaveDraft(this, pick)
   }
   launch() {

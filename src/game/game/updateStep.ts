@@ -5,6 +5,7 @@ import { applyChronoRiftsToBalls } from "../bossChrono"
 import { stepGravitationalFocus } from "../situational"
 import { updateActiveChallenge } from "../campaignChallenges"
 import { updateSparkAura } from "../physics/spark"
+import { stepEndlessEnergyBuffer } from "../endlessMutations"
 
 import { pushHud, syncEffectsHud } from "./hudSync"
 import { applyFishWake, updateMouthBubbles } from "./minibossFx"
@@ -119,6 +120,7 @@ export function update(g: Game, dt: number) {
   g.powersSys.updatePowers(dt)
   g.powersSys.periodicSpawn(dt)
   g.powersSys.periodicPowerDrop(dt)
+  stepEndlessEnergyBuffer(g, dt)
   stepGravitationalFocus(g, dt)
   g.bossSys.step(dt)
   /* Очереди отложенных событий: zero-alloc drain in-place. Нулевые задачи

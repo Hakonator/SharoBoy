@@ -70,14 +70,30 @@ export interface IntermediateScoreData {
   readonly eventDescription?: string
 }
 
-/** Состояние черновика мутаторов бесконечного режима (T-056, T-073). */
+/** Опция выбора уровневой мутации в черновике бесконечного режима (T-076). */
+export interface WaveDraftOption {
+  readonly id: string
+  readonly title: string
+  readonly desc: string
+  readonly icon: string
+  readonly currentLevel: number
+  readonly nextLevel: number
+  readonly maxLevel: number
+  readonly deltaDesc: string
+  readonly badgeColor?: string
+  readonly stars?: string
+}
+
+/** Состояние черновика мутаторов бесконечного режима (T-056, T-073, T-076). */
 export interface WaveDraftData {
   /** Номер завершённой боссовой волны, после которой открыт выбор (или текущей волны). */
   readonly wave: number
-  /** Три предлагаемых мутатора. */
-  readonly options: readonly CampaignModifierId[]
+  /** Идентификаторы предлагаемых мутаторов. */
+  readonly options: readonly (CampaignModifierId | string)[]
+  /** Расширенные карточки уровневых мутаций с дельтами и звёздами (T-076). */
+  readonly optionCards?: readonly WaveDraftOption[]
   /** Уже взятые в этом забеге мутаторы. */
-  readonly taken: readonly CampaignModifierId[]
+  readonly taken: readonly (CampaignModifierId | string)[]
   /** Сколько выборов останется после этого, если выбрать сейчас. */
   readonly remainingPicks: number
   /** Кастомный заголовок окна (например, "🧬 СИНТЕЗ МУТАЦИЙ // УРОВЕНЬ 2"). */
@@ -186,6 +202,8 @@ export interface HudData {
   draftModifiers?: readonly CampaignModifierId[]
   /** Состояние опыта биогеля в бесконечном режиме («Выживание в Бездне», T-073). */
   endlessXp?: EndlessXpState | null
+  /** Уровневые мутации бесконечного режима (T-076). */
+  endlessUpgrades?: Record<string, number>
   /** Активная входящая трансляция/сообщение босса текущего уровня. */
   bossTransmission?: BossTransmissionData | null
   /** @deprecated Псевдоним для bossTransmission. */

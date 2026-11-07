@@ -253,6 +253,34 @@ describe("HudOverlay: кнопка быстрого пропуска уровн�
     expect(htmlLandscape).toContain("📅 День · Уровень 2/4")
   })
 
+  it("рендерит бейдж активного билда мутаций в бесконечном режиме (T-076)", () => {
+    const hud = makeHud("playing")
+    hud.mode = "endless"
+    hud.endlessXp = { level: 3, currentXp: 50, requiredXp: 200, totalXp: 250 }
+    hud.endlessUpgrades = { kinetic_impulse: 2, chrono_damper: 1 }
+    const html = renderToStaticMarkup(
+      <HudOverlay
+        hud={hud}
+        inGame
+        portrait={false}
+        onPause={() => {}}
+        onMute={() => {}}
+        onMusic={() => {}}
+        onMusicVolume={() => {}}
+        onSfxVolume={() => {}}
+        debug={false}
+        onDebugSkipLevel={() => {}}
+        onExitCustomMap={() => {}}
+      />
+    )
+    expect(html).toContain("endless-mutations-badge")
+    expect(html).toContain("Билд")
+    expect(html).toContain("💥")
+    expect(html).toContain("★2")
+    expect(html).toContain("⏳")
+    expect(html).toContain("★1")
+  })
+
   it("отображает подсказку заряженного отскока при charge >= 1.0 и прогресс при 0 < charge < 1.0 (T-060)", () => {
     const hudFull = makeHud("playing")
     hudFull.charge = 1.0

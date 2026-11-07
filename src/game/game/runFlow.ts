@@ -12,6 +12,12 @@ import {
   isDraftWave,
   rollDraftOptions,
 } from "../endlessDraft"
+import {
+  applyEndlessMutation,
+  ENDLESS_MUTATIONS,
+  type EndlessMutationId,
+  isEndlessMutationId,
+} from "../endlessMutations"
 import { gainEndlessXp, openLevelUpDraft } from "../endlessXp"
 import { recordChallengeBallLost } from "../campaignChallenges"
 import { recordQuestProgress } from "../dailyQuests"
@@ -45,6 +51,8 @@ export function resetRun(g: Game) {
   g.draftWaveHandled = 0
   g.endlessXp = null
   g.endlessPendingLevelUps = 0
+  g.endlessUpgrades = {}
+  g.endlessShieldTimer = 0
   g.levelScoreStart = 0
   g.levelBlocksStart = 0
   g.customWinCondition = null
@@ -478,11 +486,65 @@ export function openWaveDraft(g: Game, clearedWave = g.wave): boolean {
  * Все побочные эффекты, которых требует выбранный мутатор (жизни, скорость шара),
  * применяются здесь — ровно один раз.
  */
-export function pickWaveDraft(g: Game, pick: CampaignModifierId | null): boolean {
+export function pickWaveDraft(
+  g: Game,
+  pick: CampaignModifierId | EndlessMutationId | string | null
+): boolean {
   if (!g.waveDraft) return false
+
+  // Выбор уровневой мутации в бесконечном режиме (T-076):
+  if (g.mode === "endless" && pick && isEndlessMutationId(pick)) {
+    const newLvl = applyEndlessMutation(g, pick)
+    const def = ENDLESS_MUTATIONS[pick]
+    if (!g.draftModifiers) g.draftModifiers = []
+    if (!g.draftModifiers.includes(pick as CampaignModifierId)) {
+      g.draftModifiers.push(pick as CampaignModifierId)
+    }
+    g.fx.popups.push({
+      x: g.w / 2,
+      y: g.h * 0.42,
+      text: `${def.title} ${"★".repeat(newLvl)}!`,
+      color: def.badgeColor,
+      t: 0,
+      size: 22,
+    })
+    g.sfx.power()
+
+    g.waveDraft = null
+    if (g.paddle) g.paddle.vx = 0
+    if (g.input) g.input.pointerX = null
+    if (g.endlessPendingLevelUps && g.endlessPendingLevelUps > 0) {
+      g.endlessPendingLevelUps--
+      const nextLevel = (g.endlessXp?.level ?? 1) - g.endlessPendingLevelUps
+      openLevelUpDraft(g, nextLevel)
+      return true
+    }
+    g.sfx?.setUnderwater?.(false)
+    g.runSectorStartTime = g.time
+    pushHud(g)
+    return true
+  }
+
+  // Пропуск выбора (Escape / кнопка «Пропустить»)
+  if (pick === null) {
+    g.waveDraft = null
+    if (g.paddle) g.paddle.vx = 0
+    if (g.input) g.input.pointerX = null
+    if (g.endlessPendingLevelUps && g.endlessPendingLevelUps > 0) {
+      g.endlessPendingLevelUps--
+      const nextLevel = (g.endlessXp?.level ?? 1) - g.endlessPendingLevelUps
+      openLevelUpDraft(g, nextLevel)
+      return false
+    }
+    g.sfx?.setUnderwater?.(false)
+    g.runSectorStartTime = g.time
+    pushHud(g)
+    return false
+  }
+
   const before = g.draftModifiers ?? []
   const maxPicks = g.waveDraft.level !== undefined ? DRAFT_MODIFIER_IDS.length : DRAFT_MAX_PICKS
-  const after = applyDraftPick(before, pick, maxPicks)
+  const after = applyDraftPick(before, pick as CampaignModifierId, maxPicks)
   if (pick && after.length > before.length) {
     /* Разово догоняем последствия, которые в кампании применяются на старте. */
     if (pick === "dense_armor") {
@@ -500,8 +562,8 @@ export function pickWaveDraft(g: Game, pick: CampaignModifierId | null): boolean
     g.fx.popups.push({
       x: g.w / 2,
       y: g.h * 0.42,
-      text: `МУТАТОР: ${CAMPAIGN_MODIFIERS_MAP[pick]?.title ?? pick}!`,
-      color: CAMPAIGN_MODIFIERS_MAP[pick]?.badgeColor ?? "#a855f7",
+      text: `МУТАТОР: ${CAMPAIGN_MODIFIERS_MAP[pick as CampaignModifierId]?.title ?? pick}!`,
+      color: CAMPAIGN_MODIFIERS_MAP[pick as CampaignModifierId]?.badgeColor ?? "#a855f7",
       t: 0,
       size: 22,
     })

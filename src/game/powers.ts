@@ -71,6 +71,8 @@ export interface PowersWorld {
   gainXp?(amount: number): void
   /** Базовый шанс выпадения xp_coin из разрушенного блока в бесконечном режиме. */
   readonly xpCoinChance?: number
+  /** Радиус дистанционного притяжения монеток биогеля (T-076). */
+  readonly biogelMagnetRadius?: number
   addScore?(n: number, x: number, y: number, color: string, size: number): void
   pushHud(): void
   buffDurationMult?: number
@@ -185,6 +187,7 @@ export class PowersSystem {
 
   dropPower(x: number, y: number) {
     const g = this.g
+    if (this.powersBlocked()) return
 
     // Выпадение энерго-осколков биогеля (XP Coins) в бесконечном режиме (T-074)
     if (g.mode === "endless") {
@@ -194,7 +197,6 @@ export class PowersSystem {
       }
     }
 
-    if (this.powersBlocked()) return
     if (Math.random() < 0.12) {
       const type = this.pickPowerType()
       const skip =
@@ -247,6 +249,16 @@ export class PowersSystem {
         if (dy > 0 && dy < pullDist && Math.abs(pw.x - p.x) < p.w / 2 + 150) {
           const sign = Math.sign(p.x - pw.x)
           pw.x += sign * Math.min(Math.abs(p.x - pw.x), 110 * pullPower * dt)
+        }
+      }
+      // Дистанционный магнит биогеля (T-076): активное притяжение кристалла к платформе
+      const biogelMagnetRadius = g.biogelMagnetRadius ?? 0
+      if (pw.type === "xp_coin" && biogelMagnetRadius > 0) {
+        const dist = Math.hypot(p.x - pw.x, p.y - pw.y)
+        if (dist < biogelMagnetRadius && dist > 1) {
+          const pullSpeed = 220 + biogelMagnetRadius * 0.4
+          pw.x += ((p.x - pw.x) / dist) * pullSpeed * dt
+          pw.y += ((p.y - pw.y) / dist) * pullSpeed * dt
         }
       }
       // Ловля на верхней поверхности: купол поднимает зону над телом ракетки

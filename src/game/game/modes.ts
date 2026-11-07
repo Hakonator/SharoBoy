@@ -72,6 +72,8 @@ export function startEndless(g: Game) {
   g.magnetUntil = 0
   g.endlessXp = createEndlessXpState()
   g.endlessPendingLevelUps = 0
+  g.endlessUpgrades = {}
+  g.endlessShieldTimer = 0
 
   g.runSectorStartTime = g.time
   g.levelScoreStart = g.score
@@ -255,6 +257,8 @@ export function toMenu(g: Game) {
   g.waveDraft = null
   g.endlessXp = null
   g.endlessPendingLevelUps = 0
+  g.endlessUpgrades = {}
+  g.endlessShieldTimer = 0
   g.activeChallenge = null
   applyTrack(g)
   g.balls = []
