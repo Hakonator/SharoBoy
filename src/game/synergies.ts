@@ -137,6 +137,7 @@ export interface SynergyDetectorState {
   frostUntil?: number
   wideUntil?: number
   upgrades?: Record<string, number>
+  campaignModules?: Partial<Record<string, boolean>> | null
   campaignRelics?:
     | CampaignRelicsState
     | {
@@ -294,7 +295,8 @@ export function isThunderBladeActive(g: SynergyDetectorState): boolean {
   if (!pierce) return false
   const spark = g.sparkActive ? g.sparkActive() : (g.sparkUntil ?? 0) > (g.time ?? 0)
   const hasSparkRelic = Boolean(g.campaignRelics?.relicSpark)
-  const hasSparkAura = Boolean((g.upgrades?.sparkAura ?? 0) > 0)
+  const hasSparkAura =
+    Boolean((g.upgrades?.sparkAura ?? 0) > 0) || Boolean(g.campaignModules?.spark)
   return Boolean(spark || hasSparkRelic || hasSparkAura)
 }
 

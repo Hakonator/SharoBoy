@@ -15,8 +15,15 @@ import type { RunScoreBreakdown, ScoreBreakdownItem, SectorRank } from "./scoreB
 import type { TacticalModulesSettings } from "./tacticalModules"
 import type { CampaignRelicId, CampaignRelicsState } from "./campaignRelics"
 import type { SynergyId } from "./synergies"
+import type { CampaignModuleId, DiscoveredModuleData } from "./campaignModules"
+import type { ShuttleClassId } from "./campaignClasses"
+import type { StationBlueprintId } from "./campaignBlueprints"
 
 export type {
+  CampaignModuleId,
+  DiscoveredModuleData,
+  ShuttleClassId,
+  StationBlueprintId,
   CampaignRelicId,
   CampaignRelicsState,
   RunScoreBreakdown,
@@ -232,6 +239,16 @@ export interface HudData {
   endlessSurvivalSeconds?: number
   /** Адаптивное время угрозы в бесконечном режиме (T-078). */
   endlessThreatTime?: number
+  /** Активные боевые модули текущего забега кампании (T-081). */
+  campaignModules?: readonly CampaignModuleId[]
+  /** Стартовый класс челнока (T-081). */
+  selectedClass?: ShuttleClassId
+  /** Разблокированные стартовые классы челноков (T-081). */
+  unlockedClasses?: readonly ShuttleClassId[]
+  /** Разблокированные чертежи станции (T-081). */
+  unlockedBlueprints?: readonly StationBlueprintId[]
+  /** Модальное окно/попап обнаружения нового модуля челнока (T-081). */
+  discoveredModuleModal?: DiscoveredModuleData | null
 }
 
 export interface CampaignShopItem {

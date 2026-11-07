@@ -3,6 +3,7 @@ import { mulberry32 } from "./utils"
 import { pushHud } from "./game/hudSync"
 import type { CampaignShopItem, CampaignShopState } from "./types"
 import { RELIC_ID_TO_KEY, type CampaignRelicId } from "./campaignRelics"
+import { awardCampaignModule } from "./campaignModules"
 
 export interface ShopCatalogEntry {
   id: string
@@ -70,6 +71,14 @@ export const SHOP_CATALOG: ShopCatalogEntry[] = [
     basePrice: 22,
     category: "perk",
     icon: "fire",
+  },
+  {
+    id: "module_cache",
+    name: "Модуль челнока",
+    desc: "Боевой модуль: навсегда устанавливается в систему челнока на всю экспедицию.",
+    basePrice: 42,
+    category: "perk",
+    icon: "laser",
   },
   // Пассивные реликвии на весь забег (Вариант 2):
   {
@@ -294,6 +303,9 @@ export function buyCampaignShopItem(g: Game, itemId: string): boolean {
       break
     case "fire":
       g.campaignPerks.fireStart = true
+      break
+    case "module_cache":
+      awardCampaignModule(g, undefined, "ЛАВКА КОНТРАБАНДИСТА")
       break
     case "relic_shield":
       g.campaignRelics.relicShield = true

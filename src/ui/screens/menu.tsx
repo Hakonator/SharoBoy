@@ -9,6 +9,8 @@ import type { CosmeticCategory } from "../../game/cosmetics"
 import type { GlobalScore, LeadPeriod, ScreenFilter } from "../../game/leaderboard"
 import type { HudData } from "../../game/types"
 import { useTouchDevice } from "../useTouchDevice"
+import { SHUTTLE_CLASSES, type ShuttleClassId } from "../../game/campaignClasses"
+import { STATION_BLUEPRINTS, type StationBlueprintId } from "../../game/campaignBlueprints"
 
 import { MenuRecords, MenuGlobalTop } from "./menuTop"
 import {
@@ -44,6 +46,9 @@ export function MenuScreen({
   onCommunityMaps,
   onAdmin,
   onBuyUpgrade,
+  onUnlockClass,
+  onSelectClass,
+  onUnlockBlueprint,
   onClaimDailyQuests,
   onBuyCosmetic,
   onEquipCosmetic,
@@ -80,6 +85,9 @@ export function MenuScreen({
   onCommunityMaps: () => void
   onAdmin: () => void
   onBuyUpgrade: (id: string) => void
+  onUnlockClass?: (id: ShuttleClassId) => void
+  onSelectClass?: (id: ShuttleClassId) => void
+  onUnlockBlueprint?: (id: StationBlueprintId) => void
   /** Забрать награду за выполненные задания дня (T-059). */
   onClaimDailyQuests: () => void
   onBuyCosmetic?: (category: CosmeticCategory, id: string) => void
@@ -116,13 +124,22 @@ export function MenuScreen({
   /** Смартфон/планшет: в справке показываем только тач-жесты, без клавиш и мыши. */
   const touchDevice = useTouchDevice()
 
-  /** Проверяем, есть ли улучшения, доступные для покупки прямо сейчас. */
+  /** Проверяем, есть ли челноки, чертежи или улучшения, доступные для покупки прямо сейчас. */
+  const meta = hud.metaCrystals ?? 0
+  const canBuyAnyClass = SHUTTLE_CLASSES.some(
+    (c) => !(hud.unlockedClasses ?? ["scout"]).includes(c.id) && meta >= c.unlockCost
+  )
+  const canBuyAnyBlueprint = STATION_BLUEPRINTS.some(
+    (b) => !(hud.unlockedBlueprints ?? []).includes(b.id) && meta >= b.cost
+  )
   const canBuyAnyUpgrade =
-    UPGRADES_ENABLED &&
-    UPGRADE_DEFS.some((u) => {
-      const lvl = hud.upgrades[u.id] ?? 0
-      return lvl < u.max && hud.coins >= u.cost(lvl)
-    })
+    canBuyAnyClass ||
+    canBuyAnyBlueprint ||
+    (UPGRADES_ENABLED &&
+      UPGRADE_DEFS.some((u) => {
+        const lvl = hud.upgrades[u.id] ?? 0
+        return lvl < u.max && hud.coins >= u.cost(lvl)
+      }))
 
   const unlockedCount = Object.keys(unlocked).length
 
@@ -276,7 +293,7 @@ export function MenuScreen({
                       : "bg-deep/50 text-dim hover:text-foam hover:bg-deep/90"
                   }`}
                 >
-                  <span>🛠 Прокачка</span>
+                  <span>🛸 Ангар</span>
                   {canBuyAnyUpgrade && (
                     <span
                       className="h-2 w-2 rounded-full bg-gold animate-pulse shadow-[0_0_6px_#ffc94d]"
@@ -364,7 +381,15 @@ export function MenuScreen({
                   свайп и блокировал прокрутку меню пальцем. От `md` — внутренний
                   вертикальный слайдер фиксированной высоты в неоновом стиле. */}
               <div className="arcade-scrollbar p-3 sm:p-4 pr-2 sm:pr-2.5 md:min-h-0 md:flex-1 md:overflow-y-auto md:h-[450px]">
-                {activeTab === "upgrades" && <MenuUpgrades hud={hud} onBuyUpgrade={onBuyUpgrade} />}
+                {activeTab === "upgrades" && (
+                  <MenuUpgrades
+                    hud={hud}
+                    onBuyUpgrade={onBuyUpgrade}
+                    onUnlockClass={onUnlockClass}
+                    onSelectClass={onSelectClass}
+                    onUnlockBlueprint={onUnlockBlueprint}
+                  />
+                )}
 
                 {activeTab === "cosmetics" && (
                   <MenuCosmetics

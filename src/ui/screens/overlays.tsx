@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { IconBall, IconPlay, Key } from "../icons"
-import type { HudData, IntermediateScoreData, RunScoreBreakdown } from "../../game/types"
+import type {
+  DiscoveredModuleData,
+  HudData,
+  IntermediateScoreData,
+  RunScoreBreakdown,
+} from "../../game/types"
 import { getFinalEpilogue } from "../../game/bossDialogs"
 import { DEFAULT_TACTICAL_MODULES, type TacticalModulesSettings } from "../../game/tacticalModules"
 import {
@@ -993,6 +998,83 @@ export function IntermediateScoreModal({
               Продолжить ➔
             </button>
           )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Модальное окно обнаружения нового боевого модуля челнока (T-081). */
+export function DiscoveredModuleModal({
+  data,
+  onContinue,
+}: {
+  data: DiscoveredModuleData
+  onContinue: () => void
+}) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Боевой модуль обнаружен"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-abyss/85 p-4 backdrop-blur-md anim-fade-in"
+    >
+      <div className="relative w-full max-w-md overflow-hidden rounded-2xl border-2 border-cyan-neon bg-gradient-to-b from-deep/95 via-abyss/90 to-deep/95 p-6 shadow-[0_0_50px_rgba(0,240,255,0.35)] text-center text-foam">
+        {/* Фоновые неоновые кольца */}
+        <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-cyan-neon/15 blur-3xl" />
+        <div className="pointer-events-none absolute -left-16 -bottom-16 h-48 w-48 rounded-full bg-mint/15 blur-3xl" />
+
+        <div className="relative z-10 space-y-4">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-neon/40 bg-cyan-neon/10 px-3 py-1 font-mono text-xs font-bold text-cyan-neon tracking-wider uppercase">
+            <span>⚡ {data.source ?? "ТАЙНИК СТАНЦИИ"}</span>
+          </div>
+
+          <div className="flex flex-col items-center justify-center">
+            <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-cyan-neon/60 bg-cyan-950/50 shadow-[0_0_30px_rgba(0,240,255,0.4)] animate-pulse">
+              <span className="text-4xl">
+                {data.icon === "laser"
+                  ? "🔴"
+                  : data.icon === "shield"
+                    ? "🛡️"
+                    : data.icon === "magnet"
+                      ? "🧲"
+                      : data.icon === "spark"
+                        ? "⚡"
+                        : data.icon === "rocket"
+                          ? "🚀"
+                          : data.icon === "combo"
+                            ? "🧠"
+                            : data.icon === "aim"
+                              ? "🎯"
+                              : "💎"}
+              </span>
+            </div>
+            <h2 className="mt-4 font-display text-xl sm:text-2xl font-black text-cyan-neon tracking-wide">
+              {data.name}
+            </h2>
+            {data.subtitle && (
+              <div className="text-xs font-mono text-dim mt-0.5 tracking-wider uppercase">
+                {data.subtitle}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-line/40 bg-black/40 p-4 text-xs sm:text-sm leading-relaxed text-foam/90">
+            {data.desc}
+          </div>
+
+          <div className="rounded-lg border border-mint/30 bg-mint/10 py-1.5 text-xs font-display font-bold text-mint shadow-[0_0_12px_rgba(0,255,163,0.2)]">
+            МОДУЛЬ УСПЕШНО ИНТЕГРИРОВАН В СИСТЕМУ ЧЕЛНОКА
+          </div>
+
+          <button
+            type="button"
+            onClick={onContinue}
+            autoFocus
+            className="btn-arcade w-full py-3.5 text-base sm:text-lg font-bold uppercase tracking-wider shadow-[0_0_25px_rgba(0,240,255,0.4)] active:scale-95 anim-pulse cursor-pointer"
+          >
+            ПРИНЯТЬ МОДУЛЬ ➔
+          </button>
         </div>
       </div>
     </div>

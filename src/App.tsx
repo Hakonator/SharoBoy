@@ -11,6 +11,7 @@ import {
   GameOverScreen,
   WinScreen,
   IntermediateScoreModal,
+  DiscoveredModuleModal,
   TopSubmit,
   SettingsModal,
   DailyRunModal,
@@ -269,6 +270,9 @@ export default function App() {
             onCommunityMaps={() => setShowCommunityMaps(true)}
             onAdmin={() => setShowAdminPanel(true)}
             onBuyUpgrade={(id) => g()?.buyUpgrade(id)}
+            onUnlockClass={(id) => g()?.unlockShuttleClass(id)}
+            onSelectClass={(id) => g()?.selectShuttleClass(id)}
+            onUnlockBlueprint={(id) => g()?.unlockBlueprint(id)}
             onClaimDailyQuests={handleClaimDailyQuests}
             onBuyCosmetic={(category, id) => g()?.buyCosmeticItem(category, id)}
             onEquipCosmetic={(category, id) => g()?.equipCosmeticItem(category, id)}
@@ -460,6 +464,13 @@ export default function App() {
         <IntermediateScoreModal
           data={hud.intermediateScore}
           onContinue={() => g()?.continueFromIntermediateScore()}
+        />
+      )}
+
+      {hud.discoveredModuleModal && (
+        <DiscoveredModuleModal
+          data={hud.discoveredModuleModal}
+          onContinue={() => g()?.dismissDiscoveredModuleModal()}
         />
       )}
 

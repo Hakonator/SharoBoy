@@ -6,6 +6,7 @@ import { UPGRADE_DEFS } from "../upgrades"
 import type { ScoreEntry } from "../types"
 import { formatChallengeHud } from "../campaignChallenges"
 import { getActiveRelicIds } from "../campaignRelics"
+import { getActiveModuleIds } from "../campaignModules"
 import { getActiveSynergies, SYNERGIES_META } from "../synergies"
 
 import { currentMapView } from "./campaignFlow"
@@ -174,6 +175,11 @@ export function pushHud(g: Game) {
     upgrades: { ...g.upgrades },
     tacticalModules: { ...g.tacticalModules },
     activeRelics: getActiveRelicIds(g.campaignRelics),
+    campaignModules: getActiveModuleIds(g.campaignModules),
+    selectedClass: g.selectedClass,
+    unlockedClasses: g.unlockedClasses,
+    unlockedBlueprints: g.unlockedBlueprints,
+    discoveredModuleModal: g.discoveredModuleModal,
     activeSynergies: getActiveSynergies(g),
     top: g.top,
     topEndless: g.topEndless,

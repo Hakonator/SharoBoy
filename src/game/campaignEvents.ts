@@ -4,6 +4,8 @@ import { addCoins } from "./game/progress"
 import type { CampaignEventData } from "./types"
 import type { CampaignNode } from "./campaignMap"
 import { nodeById, TERMINAL_NAMES } from "./campaignMap"
+import { awardCampaignModule } from "./campaignModules"
+import { hasBlueprint } from "./campaignBlueprints"
 
 export interface EventOutcome {
   targetId: number // >= 0 means teleport to targetId; -1 means stay on current node
@@ -115,29 +117,41 @@ export function buildCampaignEvent(
       }
 
     case "АЛТАРЬ БЕЗДНЫ":
+    case "ДРЕВНИЙ АЛТАРЬ": {
+      const canUseBlueprint = hasBlueprint(g, "blueprint_altar")
+      const choices = []
+      if (canUseBlueprint) {
+        choices.push({
+          id: "altar_blueprint",
+          label: "Квантовое сопряжение (Чертеж)",
+          desc: "Технология Нано-святилища: извлечь боевой модуль челнока без потери жизни!",
+        })
+      }
+      choices.push(
+        {
+          id: "abyss_sacrifice",
+          label: "Жертва обшивки",
+          desc: "Пожертвовать 1 жизнь: обрести мощный боевой модуль челнока!",
+        },
+        {
+          id: "abyss_offering",
+          label: "Дар кристаллами",
+          desc: "Пожертвовать 30 💎: восстановить здоровье (+1 ЖИЗНЬ) и получить комплект щитов (+2 ЩИТ).",
+          cost: 30,
+        },
+        {
+          id: "abyss_leave",
+          label: "Уплыть прочь",
+          desc: "Не прикасаться к запретной магии глубин и безопасно продолжить путь.",
+        }
+      )
       return {
         id: `event-${node.id}`,
-        title: "АЛТАРЬ БЕЗДНЫ",
+        title: node.name,
         text: `Тёмный подводный монумент пульсирует фиолетовой энергией глубин. Древний алтарь требует жертвы или подношения.`,
-        choices: [
-          {
-            id: "abyss_sacrifice",
-            label: "Кровавая жертва",
-            desc: "Пожертвовать 1 жизнь: обрести Реликвию Вечного Огня (огненный шар в каждом бою забега!).",
-          },
-          {
-            id: "abyss_offering",
-            label: "Дар кристаллами",
-            desc: "Пожертвовать 30 💎: восстановить здоровье (+1 ЖИЗНЬ) и получить комплект щитов (+2 ЩИТ).",
-            cost: 30,
-          },
-          {
-            id: "abyss_leave",
-            label: "Уплыть прочь",
-            desc: "Не прикасаться к запретной магии глубин и безопасно продолжить путь.",
-          },
-        ],
+        choices,
       }
+    }
 
     case "СУНДУК КОРСАРОВ":
       return {
@@ -489,19 +503,33 @@ export function chooseCampaignEventChoice(g: Game, choiceIndex: number) {
       }
       break
 
-    // АЛТАРЬ БЕЗДНЫ
-    case "abyss_sacrifice":
+    // АЛТАРЬ БЕЗДНЫ / ДРЕВНИЙ АЛТАРЬ
+    case "altar_blueprint": {
+      const mod = awardCampaignModule(g, undefined, "НАНО-СВЯТИЛИЩЕ")
+      const modName = mod ? mod.name : "Реликвия Вечного Огня"
+      if (!mod) g.campaignRelics.relicFire = true
+      outcome = {
+        targetId: -1,
+        text: `Чертеж активировал безопасный резонанс! Получен модуль челнока «${modName}» без повреждения корпуса!`,
+      }
+      break
+    }
+
+    case "abyss_sacrifice": {
       if (g.lives > 1) {
         g.lives--
       } else if (g.shield > 0) {
         g.shield--
       }
       g.campaignRelics.relicFire = true
+      const mod = awardCampaignModule(g, undefined, "ДРЕВНИЙ АЛТАРЬ")
+      const modName = mod ? mod.name : "Реликвия Вечного Огня"
       outcome = {
         targetId: -1,
-        text: "Тёмный алтарь принял жертву! Вы получили Реликвию Вечного Огня — шар пылает в каждом бою!",
+        text: `Тёмный алтарь принял жертву! Установлен боевой модуль челнока «${modName}»!`,
       }
       break
+    }
 
     case "abyss_offering":
       g.lives = Math.min(5, g.lives + 1)

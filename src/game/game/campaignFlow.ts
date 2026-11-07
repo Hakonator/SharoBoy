@@ -11,12 +11,13 @@ import {
   getActTerminalTier,
 } from "../campaignMapLayout"
 import { nodeById, visibleFrom, navigableFrom, isAdjacent } from "../campaignMap"
-import { daySeed } from "../utils"
+import { daySeed, clamp } from "../utils"
 import type { LevelSpec } from "../levels"
 import type { CampaignMapView, CampaignNode } from "../campaignMap"
 import { openCampaignShop } from "../campaignShop"
 import { buildCampaignEvent, buildTerminalStoryEvent } from "../campaignEvents"
 import { initActiveChallenge } from "../campaignChallenges"
+import { SHUTTLE_CLASSES, SHUTTLE_CLASSES_MAP } from "../campaignClasses"
 
 import { applyTrack } from "./audioControls"
 import { pushHud, setBanner } from "./hudSync"
@@ -67,6 +68,35 @@ export function startLevelBattle(g: Game, n: number) {
 
 /* ---------- карта кампании (рогалик слева-направо) ---------- */
 
+/**
+ * Инициализирует челнок для нового забега кампании (T-081):
+ * платформа стартует с базовыми параметрами выбранного класса,
+ * а все боевые модули добываются в ходе исследования карты.
+ */
+export function initCampaignShuttle(g: Game) {
+  g.campaignModules = {}
+  const classId = g.selectedClass ?? "scout"
+  const classDef = SHUTTLE_CLASSES_MAP[classId] ?? SHUTTLE_CLASSES[0]
+
+  g.lives = g.campaignModifiers?.includes("ironman") ? 1 : classDef.stats.startingLives
+  g.shield = classDef.stats.startingShields
+  g.laserArmed = classDef.stats.laserArmed
+
+  // Начальный предустановленный модуль класса
+  if (classId === "scout") {
+    g.campaignModules.aimGuide = true
+  } else if (classId === "engineer") {
+    g.campaignModules.shield = true
+  } else if (classId === "assault") {
+    g.campaignModules.laser = true
+  }
+
+  g.paddleWidthMult = classDef.stats.paddleWidthMult
+  if (g.paddle) {
+    g.paddle.baseW = clamp(g.w * 0.18, 110, 200) * g.paddleWidthMult
+  }
+}
+
 /** Генерирует карту забега и ставит игрока на стартовый узел (экран карты). */
 export function startCampaignMap(g: Game) {
   g.campaignSeed = g.mode === "daily" ? g.campaignSeed : (daySeed() * 31 + g.runSeq++) | 0
@@ -87,7 +117,7 @@ export function startCampaignMap(g: Game) {
   g.notifiedSynergies?.clear()
   g.crystals = 20
   g.crystalsRunTotal = 20
-  g.shield = (g.upgrades.shieldStart ?? 0) > 0 ? 1 : 0
+  initCampaignShuttle(g)
   g.bossCleanHits = 0
   g.campaignPlayerId = g.campaign.startId
   g.campaignVisited = [g.campaign.startId]
@@ -461,12 +491,15 @@ export function launchNodeBattle(g: Game, label: string) {
   g.bulwarkBlockedThisLevel = false
   g.notifiedSynergies?.clear()
   if (g.tacticalModules.magnetStart) {
-    g.magnetUntil = g.time + 4 * (g.upgrades.magnet ?? 0)
+    const magnetDuration = g.campaignModules?.magnet ? 4 : 4 * (g.upgrades.magnet ?? 0)
+    if (magnetDuration > 0) {
+      g.magnetUntil = g.time + magnetDuration
+    }
   }
-  g.laserArmed = (g.upgrades.laser ?? 0) > 0
+  g.laserArmed = Boolean(g.campaignModules?.laser) || (g.upgrades.laser ?? 0) > 0
 
-  // Пассивная реликвия: восстанавливает +1 щит перед боем (до 3)
-  if (g.campaignRelics.relicShield && g.shield < 3) {
+  // Пассивная реликвия или боевой модуль щита: восстанавливает +1 щит перед боем (до 3)
+  if ((g.campaignModules?.shield || g.campaignRelics.relicShield) && g.shield < 3) {
     g.shield++
   }
 

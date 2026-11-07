@@ -318,6 +318,7 @@ export function makePowersHost(g: Game): PowersWorld {
       return 1 + 0.25 * (g.upgrades.buffDuration ?? 0)
     },
     get coinMagnetLevel() {
+      if (g.campaignModules?.coinMagnet) return 2
       return g.upgrades.coinMagnet ?? 0
     },
   }
@@ -478,6 +479,7 @@ export function makePhysicsHost(g: Game): PhysicsWorld {
       g.bossCleanHits = 0
     },
     get comboMasterLevel() {
+      if (g.campaignModules?.comboMaster) return 2
       return g.upgrades.comboMaster ?? 0
     },
     get relicCombo() {
@@ -645,6 +647,9 @@ export function makePhysicsHost(g: Game): PhysicsWorld {
       }
       // Задания дня: счётчик общий с разбитыми блоками (T-059).
       recordQuestProgress({ blocksDestroyed: 1 })
+      if (g.campaignModules?.rockets && g.combo >= 6 && g.combo % 3 === 0) {
+        g.rocketUntil = Math.max(g.rocketUntil, g.time + 2.5)
+      }
       if (g.mode === "endless" && g.endlessXp) {
         gainEndlessXp(g, getBlockDestructionXp(tier))
       }

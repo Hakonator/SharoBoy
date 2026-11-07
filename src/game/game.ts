@@ -26,6 +26,19 @@ import {
   saveTacticalModules,
 } from "./tacticalModules"
 import type { CampaignRelicsState } from "./campaignRelics"
+import type { CampaignModuleId, DiscoveredModuleData } from "./campaignModules"
+import {
+  type ShuttleClassId,
+  loadSelectedClass,
+  loadUnlockedClasses,
+  unlockShuttleClass,
+  selectShuttleClass,
+} from "./campaignClasses"
+import {
+  type StationBlueprintId,
+  loadUnlockedBlueprints,
+  unlockBlueprint,
+} from "./campaignBlueprints"
 import type { SynergyId } from "./synergies"
 import type {
   CampaignEventData,
@@ -364,6 +377,16 @@ export class Game {
   } = {}
   /** Постоянные пассивные реликвии текущего забега кампании. */
   campaignRelics: CampaignRelicsState = {}
+  /** Активные боевые модули текущего забега кампании (T-081). */
+  campaignModules: Partial<Record<CampaignModuleId, boolean>> = {}
+  /** Выбранный стартовый класс челнока (T-081). */
+  selectedClass: ShuttleClassId = loadSelectedClass()
+  /** Разблокированные классы челноков (T-081). */
+  unlockedClasses: ShuttleClassId[] = loadUnlockedClasses()
+  /** Разблокированные чертежи станции (T-081). */
+  unlockedBlueprints: StationBlueprintId[] = loadUnlockedBlueprints()
+  /** Модальное окно обнаружения нового модуля челнока (T-081). */
+  discoveredModuleModal: DiscoveredModuleData | null = null
   /** Поглотила ли реликвия «Броневой бастион» бомбу на текущем уровне. */
   bulwarkBlockedThisLevel = false
   /** Использована ли реликвия «Аварийный овердрайв» в текущем забеге. */
@@ -554,14 +577,30 @@ export class Game {
     return isDebugEffectActive(this, id)
   }
   isAimGuideActive(): boolean {
-    const hasUpgrade = (this.upgrades.aimGuide ?? 0) > 0
+    const hasUpgrade = (this.upgrades.aimGuide ?? 0) > 0 || Boolean(this.campaignModules?.aimGuide)
     const enabled = this.tacticalModules.aimGuide
     return (hasUpgrade && enabled) || this.debugEffects.has("aimGuide")
   }
   isBounceGuideActive(): boolean {
     if (!this.isAimGuideActive()) return false
-    if ((this.upgrades.aimGuide ?? 0) > 0 && (this.upgrades.bounceGuide ?? 0) > 0) return true
+    const hasAim = (this.upgrades.aimGuide ?? 0) > 0 || Boolean(this.campaignModules?.aimGuide)
+    const hasBounce =
+      (this.upgrades.bounceGuide ?? 0) > 0 || Boolean(this.campaignModules?.aimGuide)
+    if (hasAim && hasBounce) return true
     return this.debugEffects.has("bounceGuide")
+  }
+  unlockShuttleClass(classId: ShuttleClassId): boolean {
+    return unlockShuttleClass(this, classId)
+  }
+  selectShuttleClass(classId: ShuttleClassId): boolean {
+    return selectShuttleClass(this, classId)
+  }
+  unlockBlueprint(id: StationBlueprintId): boolean {
+    return unlockBlueprint(this, id)
+  }
+  dismissDiscoveredModuleModal() {
+    this.discoveredModuleModal = null
+    pushHud(this)
   }
   setTacticalModule(key: keyof TacticalModulesSettings, val: boolean) {
     this.tacticalModules[key] = val
@@ -620,6 +659,11 @@ export class Game {
   resetAccountData() {
     this.coins = 0
     this.metaCrystals = 0
+    this.unlockedClasses = ["scout"]
+    this.selectedClass = "scout"
+    this.unlockedBlueprints = []
+    this.campaignModules = {}
+    this.discoveredModuleModal = null
     this.cosmetics = {
       unlocked: [...DEFAULT_UNLOCKED_COSMETICS],
       equipped: { ...DEFAULT_EQUIPPED_COSMETICS },

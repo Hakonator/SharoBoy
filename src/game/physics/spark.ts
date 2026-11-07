@@ -139,6 +139,7 @@ export interface SparkAuraWorld {
   readonly sparkUntil?: number
   sparkActive?: () => boolean
   readonly upgrades?: Record<string, number>
+  readonly campaignModules?: Partial<Record<string, boolean>>
   readonly balls: Ball[]
   readonly blocks: Block[]
   readonly w: number
@@ -162,7 +163,8 @@ export interface SparkAuraWorld {
  * с нанесением 1 урона по каждому блоку в зоне (с кулдауном 0.35 с на блок).
  */
 export function updateSparkAura(g: SparkAuraWorld): void {
-  if ((g.upgrades?.sparkAura ?? 0) <= 0) return
+  const hasAura = (g.upgrades?.sparkAura ?? 0) > 0 || Boolean(g.campaignModules?.spark)
+  if (!hasAura) return
   const isSparkActive = g.sparkActive ? g.sparkActive() : (g.sparkUntil ?? 0) > g.time
   if (!isSparkActive) return
 

@@ -34,6 +34,8 @@ import {
   sectorRankCrystals,
   FAST_CLEAR_PAR_SECONDS,
 } from "../scoreBreakdown"
+import { awardCampaignModule } from "../campaignModules"
+import { hasBlueprint } from "../campaignBlueprints"
 
 import { applyTrack } from "./audioControls"
 import { enterMapView } from "./campaignFlow"
@@ -370,7 +372,11 @@ export function onLevelCleared(g: Game) {
         addMetaCrystals(g, meta!)
         g.addCrystals(crystals)
         if (challenge.def.kind === "blitz_cache") {
-          addCoins(g, 150)
+          const vaultCoins = hasBlueprint(g, "blueprint_vault") ? 250 : 150
+          addCoins(g, vaultCoins)
+          awardCampaignModule(g, undefined, "ТАЙНИК СТАНЦИИ")
+        } else if (currentNode?.isQuest) {
+          awardCampaignModule(g, undefined, "КВЕСТ-ВЕТКА")
         }
         if (g.shield < 3) g.shield++
         const popupText =

@@ -21,6 +21,8 @@ import type { HudData } from "../../game/types"
 import { CAMPAIGN_MODIFIERS_MAP } from "../../game/campaignModifiers"
 import { TIER_STEP_NODE_WIDTHS } from "../../game/campaignMap"
 import { CAMPAIGN_RELICS_META, type CampaignRelicId } from "../../game/campaignRelics"
+import { CAMPAIGN_MODULE_DEFS_MAP } from "../../game/campaignModules"
+import { SHUTTLE_CLASSES_MAP } from "../../game/campaignClasses"
 
 /**
  * Ширина пиктограммы обычного узла: `w-11` на мобильных, `w-12` от `sm`
@@ -361,6 +363,49 @@ export function MapScreen({
                         title={`${meta.name}: ${meta.desc}`}
                       >
                         {meta.icon}
+                      </span>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {hud.selectedClass && (
+            <div
+              className="hud-chip hidden items-center gap-1.5 border-cyan-400/30 bg-cyan-950/20 px-3 py-1.5 sm:flex sm:px-3.5 sm:py-2"
+              title={SHUTTLE_CLASSES_MAP[hud.selectedClass]?.desc}
+            >
+              <span className="text-base sm:text-lg">
+                {SHUTTLE_CLASSES_MAP[hud.selectedClass]?.badgeIcon ?? "🚀"}
+              </span>
+              <div>
+                <div className="hud-label text-cyan-300">ЧЕЛНОК</div>
+                <div className="font-display text-xs font-bold text-cyan-200 uppercase">
+                  {SHUTTLE_CLASSES_MAP[hud.selectedClass]?.name
+                    .replace("Челнок «", "")
+                    .replace("»", "")}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {hud.campaignModules && hud.campaignModules.length > 0 && (
+            <div className="hud-chip flex items-center gap-1.5 border-cyan-500/30 bg-cyan-950/20 px-3 py-1.5 sm:px-3.5 sm:py-2">
+              <span className="text-base sm:text-lg">⚙️</span>
+              <div>
+                <div className="hud-label text-cyan-300">МОДУЛИ</div>
+                <div className="flex items-center gap-1">
+                  {hud.campaignModules.map((id) => {
+                    const mod = CAMPAIGN_MODULE_DEFS_MAP[id]
+                    if (!mod) return null
+                    return (
+                      <span
+                        key={id}
+                        className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded border border-cyan-400/40 bg-cyan-900/40 text-xs sm:text-sm cursor-help transition-transform hover:scale-110 shadow-[0_0_8px_rgba(0,240,255,0.2)]"
+                        title={`${mod.name}: ${mod.desc}`}
+                      >
+                        {mod.badgeIcon}
                       </span>
                     )
                   })}

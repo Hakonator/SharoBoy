@@ -633,6 +633,13 @@ export class SFX {
       this.blip(f, 0.16, "square", 0.2, undefined, i * 0.1)
     )
   }
+  /** Триумфальный фанфарный перелив при нахождении редкого боевого модуля (T-081). */
+  triumph() {
+    ;[523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) =>
+      this.blip(f, 0.15, "triangle", 0.22, undefined, i * 0.07)
+    )
+    this.blip(2093, 0.35, "sine", 0.18, undefined, 0.45)
+  }
   levelClear() {
     ;[523, 659, 784, 1047].forEach((f, i) => this.blip(f, 0.14, "square", 0.2, undefined, i * 0.09))
   }
