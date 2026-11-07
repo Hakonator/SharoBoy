@@ -155,6 +155,9 @@ export function update(g: Game, dt: number) {
     if (g.mode === "custom" && g.customWinCondition?.kind === "targets") {
       return g.customTargetBlocks.every((block) => block.dead)
     }
+    // В бесконечном режиме («Выживание в Бездне», T-075) бой непрерывен:
+    // автобалансир плотности держит 25–35 блоков, пересборки уровня нет.
+    if (g.mode === "endless") return false
     return g.blocks.length === 0 || g.blocks.every((b) => b.dead)
   }
 

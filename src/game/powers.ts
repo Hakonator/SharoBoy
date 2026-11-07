@@ -18,6 +18,7 @@ import type {
 } from "./types"
 import { clamp, fitTilt, rand } from "./utils"
 import { isBallSpedUp } from "./physics/speed"
+import { stepEndlessDensityGovernor } from "./endlessDensity"
 import { buildPowerTable } from "./powers/table"
 import { applyPower as applyPowerEffect } from "./powers/apply"
 
@@ -88,6 +89,10 @@ export class PowersSystem {
   periodicSpawn(dt: number) {
     const g = this.g
     if (g.boss) return
+    if (g.mode === "endless") {
+      stepEndlessDensityGovernor(g, dt)
+      return
+    }
     g.spawnTimer -= dt
     if (g.spawnTimer > 0) return
     g.spawnTimer = rand(16, 22)

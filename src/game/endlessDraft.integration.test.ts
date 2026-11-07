@@ -209,4 +209,20 @@ describe("Черновик мутаторов бесконечного режи�
     expect(game.powers[0].y).toBeGreaterThan(initialPowerY)
     expect(game.paddle.x).not.toBe(initialPaddleX)
   })
+
+  it("в бесконечном режиме зачистка блоков не прерывает бой экраном победы (T-075)", () => {
+    const game = endlessEnv()
+    game.blocks = []
+    game.phase = "playing"
+    game.bannerTimer = 0
+    game.transition = 0
+    game.countdown = 0
+
+    // Вызываем шаг игрового цикла
+    update(game, 0.016)
+
+    // Бой не завершён экраном победы
+    expect(game.intermediateScore).toBeNull()
+    expect(game.phase).toBe("playing")
+  })
 })

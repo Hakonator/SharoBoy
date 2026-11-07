@@ -45,6 +45,15 @@ describe("PowersSystem — неигровая HUD-зона сверху", () => 
     }
   })
 
+  it("в бесконечном режиме периодический спавн делегируется автобалансиру плотности", () => {
+    const g = makeWorld({ mode: "endless", spawnTimer: 0, blocks: [] })
+    new PowersSystem(g).periodicSpawn(0.016)
+    expect(g.blocks.length).toBeGreaterThan(0)
+    for (const b of g.blocks) {
+      expect(b.y + b.ry).toBeLessThanOrEqual(g.h * 0.52 + 0.1)
+    }
+  })
+
   it("бонус магнитной ракетки включает временный захват шара", () => {
     const g = {
       ...makeWorld({ time: 10 }),
