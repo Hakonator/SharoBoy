@@ -228,5 +228,25 @@ describe("endlessXp (T-073)", () => {
       expect(game.draftModifiers).toContain(optionToPick)
       expect(game.waveDraft).toBeNull()
     })
+
+    it("поимка xp_coin ракеткой пополняет шкалу опыта на +25 XP (T-074)", () => {
+      const game = setupEndlessGame()
+      const startXp = game.endlessXp?.currentXp ?? 0
+
+      // Спавним xp_coin прямо над ракеткой
+      game.powers.push({
+        x: game.paddle.x,
+        y: game.paddle.y - 10,
+        vy: 130,
+        type: "xp_coin",
+        t: 0,
+      })
+
+      // Шаг обновления бонусов
+      game.powersSys.updatePowers(0.016)
+
+      expect(game.endlessXp?.currentXp).toBe(startXp + 25)
+      expect(game.powers).toHaveLength(0)
+    })
   })
 })

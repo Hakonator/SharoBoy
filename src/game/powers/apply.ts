@@ -131,6 +131,12 @@ export function applyPower(g: PowersWorld, type: PowerType) {
       g.sfx.coin()
       g.fx.burst(g.paddle.x, g.paddle.y - 12, "#ffd66b", 10, 170)
       break
+    case "xp_coin":
+      g.gainXp?.(25)
+      popup("+25 XP")
+      g.sfx.coin()
+      g.fx.burst(g.paddle.x, g.paddle.y - 12, "#38bdf8", 12, 180)
+      break
     case "fast":
       g.fastUntil = g.time + 7
       g.slowUntil = 0

@@ -536,6 +536,7 @@ export type PowerType =
   | "multi"
   | "life"
   | "coin"
+  | "xp_coin"
   | "magnet"
   | "magneticPaddle"
   | "slow"

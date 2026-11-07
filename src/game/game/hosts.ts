@@ -256,12 +256,20 @@ export function makePowersHost(g: Game): PowersWorld {
     fx: g.fx,
     sfx: g.sfx,
     addCoins: (n) => addCoins(g, n),
+    gainXp: (amount) => {
+      if (g.mode === "endless" && g.endlessXp) {
+        gainEndlessXp(g, amount)
+      }
+    },
+    get xpCoinChance() {
+      return 0.25
+    },
     addScore: (n, x, y, color, size) => addScore(g, n, x, y, color, size),
     isIronman: () => hasModifier(gameModifiers(g), "ironman"),
     powersDisabled: () => hasModifier(gameModifiers(g), "no_powers"),
     /** Игрок подобрал бонус: цель «Охотник за бонусами» двигается только на настоящих бонусах. */
     onPowerPicked: (type) => {
-      if (type === "coin") return
+      if (type === "coin" || type === "xp_coin") return
       // Задания дня: «Собиратель» считает любые бонусы, кроме монет.
       recordQuestProgress({ powerUps: 1 })
       if (!g.activeChallenge) return

@@ -38,6 +38,76 @@ function drawCoin(ctx: Ctx, pw: PowerUp) {
   ctx.restore()
 }
 
+/** Отрисовка светящегося кристалла биогеля со шлейфом (T-074). */
+function drawXpCoin(ctx: Ctx, pw: PowerUp) {
+  const sx = Math.abs(Math.cos(pw.t * 4.5))
+  ctx.save()
+  ctx.translate(pw.x, pw.y)
+  ctx.rotate(Math.sin(pw.t * 3) * 0.12)
+  ctx.scale(Math.max(0.3, sx), 1)
+
+  // Шлейф биогеля позади кристалла
+  const trailGrad = ctx.createLinearGradient(0, -22, 0, 0)
+  trailGrad.addColorStop(0, "rgba(56, 189, 248, 0)")
+  trailGrad.addColorStop(1, "rgba(56, 189, 248, 0.45)")
+  ctx.fillStyle = trailGrad
+  ctx.beginPath()
+  ctx.moveTo(-5, 0)
+  ctx.lineTo(0, -20)
+  ctx.lineTo(5, 0)
+  ctx.closePath()
+  ctx.fill()
+
+  // Неоновое свечение кристалла
+  ctx.shadowColor = "#38bdf8"
+  ctx.shadowBlur = 18
+
+  // Огранка кристалла биогеля (ромб)
+  const g = ctx.createLinearGradient(-10, -14, 10, 14)
+  g.addColorStop(0, "#e0f2fe")
+  g.addColorStop(0.3, "#38bdf8")
+  g.addColorStop(0.7, "#06b6d4")
+  g.addColorStop(1, "#059669")
+  ctx.fillStyle = g
+
+  ctx.beginPath()
+  ctx.moveTo(0, -14)
+  ctx.lineTo(11, 0)
+  ctx.lineTo(0, 14)
+  ctx.lineTo(-11, 0)
+  ctx.closePath()
+  ctx.fill()
+
+  // Внутренние грани и световые блики
+  ctx.shadowBlur = 0
+  ctx.strokeStyle = "rgba(224, 242, 254, 0.9)"
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(0, -14)
+  ctx.lineTo(0, 14)
+  ctx.moveTo(-11, 0)
+  ctx.lineTo(11, 0)
+  ctx.stroke()
+
+  ctx.strokeStyle = "#a5f3fc"
+  ctx.lineWidth = 1.8
+  ctx.beginPath()
+  ctx.moveTo(0, -14)
+  ctx.lineTo(11, 0)
+  ctx.lineTo(0, 14)
+  ctx.lineTo(-11, 0)
+  ctx.closePath()
+  ctx.stroke()
+
+  // Центральное квантовое ядро
+  ctx.fillStyle = "#ffffff"
+  ctx.beginPath()
+  ctx.arc(0, 0, 2.5, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.restore()
+}
+
 export function drawPowers(ctx: Ctx, powers: PowerUp[]) {
   for (const pw of powers) {
     const meta = POWER_META[pw.type]
@@ -51,6 +121,10 @@ export function drawPowers(ctx: Ctx, powers: PowerUp[]) {
     }
     if (pw.type === "coin") {
       drawCoin(ctx, pw)
+      continue
+    }
+    if (pw.type === "xp_coin") {
+      drawXpCoin(ctx, pw)
       continue
     }
     ctx.save()

@@ -13,6 +13,7 @@ export const POWER_META: Record<
   multi: { label: "×3", good: true, color: "#4dff9e", edge: "#d2ffee" },
   life: { label: "+1", good: true, color: "#4dff9e", edge: "#d2ffee" },
   coin: { label: "МОН", good: true, color: "#ffc94d", edge: "#fff1c4" },
+  xp_coin: { label: "XP", good: true, color: "#38bdf8", edge: "#a5f3fc" },
   magnet: { label: "МАГ", good: true, color: "#4dff9e", edge: "#d2ffee" },
   magneticPaddle: { label: "ПРИЛ", good: true, color: "#4dff9e", edge: "#d2ffee" },
   slow: { label: "СК↓", good: true, color: "#4dff9e", edge: "#d2ffee" },

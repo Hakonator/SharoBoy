@@ -12,7 +12,7 @@ describe("PowersSystem — неигровая HUD-зона сверху", () => 
       blockTop: 300,
       blockSpawnTop: 300,
       time: 0,
-      paddle: { x: 400, y: 850, w: 90, h: 14 },
+      paddle: { x: 400, y: 850, w: 90, baseW: 90, h: 14, vx: 0, squash: 0 },
       balls: [],
       blocks: [],
       boss: null,
@@ -21,7 +21,8 @@ describe("PowersSystem — неигровая HUD-зона сверху", () => 
       powers: [],
       spawnTimer: 0,
       skyDropTimer: 0,
-      fx: { rings: [], popups: [] },
+      fx: { rings: [], popups: [] as { text: string }[], burst() {} },
+      pushHud() {},
       ...over,
     } as unknown as PowersWorld
   }
@@ -93,5 +94,97 @@ describe("PowersSystem — неигровая HUD-зона сверху", () => 
     applyPower(g as unknown as Parameters<typeof applyPower>[0], "big")
     expect(g.bigUntil).toBe(20)
     expect(ball.r).toBeCloseTo(14.4)
+  })
+
+  describe("Падающие монетки биогеля (XP Coins, T-074)", () => {
+    it("dropPower в бесконечном режиме спавнит xp_coin со скоростью vy = 130", () => {
+      const g = makeWorld({ mode: "endless", xpCoinChance: 1.0 })
+      const sys = new PowersSystem(g)
+      sys.dropPower(200, 150)
+
+      const xpCoins = g.powers.filter((p) => p.type === "xp_coin")
+      expect(xpCoins).toHaveLength(1)
+      expect(xpCoins[0].x).toBe(200)
+      expect(xpCoins[0].y).toBe(150)
+      expect(xpCoins[0].vy).toBe(130)
+    })
+
+    it("dropPower вне бесконечного режима не создаёт xp_coin", () => {
+      const g = makeWorld({ mode: "campaign" })
+      const sys = new PowersSystem(g)
+      for (let i = 0; i < 20; i++) {
+        sys.dropPower(200, 150)
+      }
+      const xpCoins = g.powers.filter((p) => p.type === "xp_coin")
+      expect(xpCoins).toHaveLength(0)
+    })
+
+    it("поимка xp_coin начисляет +25 XP, звук монетки и попап", () => {
+      let gainedAmount = 0
+      let coinSfxCalled = false
+      const popups: { text: string }[] = []
+      const g = {
+        ...makeWorld({ time: 5 }),
+        gainXp: (amt: number) => {
+          gainedAmount += amt
+        },
+        sfx: {
+          power() {},
+          coin() {
+            coinSfxCalled = true
+          },
+        } as unknown as PowersWorld["sfx"],
+        fx: { popups, burst() {} } as unknown as PowersWorld["fx"],
+        pushHud() {},
+      }
+
+      applyPower(g as unknown as Parameters<typeof applyPower>[0], "xp_coin")
+
+      expect(gainedAmount).toBe(25)
+      expect(coinSfxCalled).toBe(true)
+      expect(popups).toHaveLength(1)
+      expect(popups[0].text).toBe("+25 XP")
+    })
+
+    it("магнит платформы притягивает падающие монетки биогеля к ракетке", () => {
+      const g = makeWorld({
+        time: 5,
+        magnetUntil: 15, // активен магнит
+        paddle: { x: 400, y: 800, w: 100, baseW: 100, h: 20, vx: 0, squash: 0 },
+        powers: [{ x: 300, y: 700, vy: 130, type: "xp_coin", t: 0 }],
+        paddleShape: () => "flat",
+      })
+      const sys = new PowersSystem(g)
+
+      // До шага физики монетка была на X = 300
+      expect(g.powers[0].x).toBe(300)
+
+      // Делаем шаг физики
+      sys.updatePowers(0.1)
+
+      // Монетка должна сместиться вправо в сторону центра ракетки (к 400)
+      expect(g.powers[0].x).toBeGreaterThan(300)
+    })
+
+    it("ловля xp_coin ракеткой помечает его подобранным и применяет эффект", () => {
+      let gained = 0
+      const g = makeWorld({
+        time: 5,
+        paddle: { x: 400, y: 800, w: 100, baseW: 100, h: 20, vx: 0, squash: 0 },
+        powers: [{ x: 400, y: 790, vy: 130, type: "xp_coin", t: 0 }],
+        paddleShape: () => "flat",
+        gainXp: (amt: number) => {
+          gained += amt
+        },
+        sfx: { power() {}, coin() {} } as unknown as PowersWorld["sfx"],
+        fx: { popups: [] as { text: string }[], burst() {} } as unknown as PowersWorld["fx"],
+      })
+      const sys = new PowersSystem(g)
+
+      sys.updatePowers(0.016)
+
+      expect(gained).toBe(25)
+      expect(g.powers).toHaveLength(0) // удалён после взятия
+    })
   })
 })

@@ -66,6 +66,10 @@ export interface PowersWorld {
   fx: Effects
   sfx: SFX
   addCoins(n: number): void
+  /** Начисление опыта биогеля при подборе xp_coin (T-074). */
+  gainXp?(amount: number): void
+  /** Базовый шанс выпадения xp_coin из разрушенного блока в бесконечном режиме. */
+  readonly xpCoinChance?: number
   addScore?(n: number, x: number, y: number, color: string, size: number): void
   pushHud(): void
   buffDurationMult?: number
@@ -176,6 +180,15 @@ export class PowersSystem {
 
   dropPower(x: number, y: number) {
     const g = this.g
+
+    // Выпадение энерго-осколков биогеля (XP Coins) в бесконечном режиме (T-074)
+    if (g.mode === "endless") {
+      const xpChance = g.xpCoinChance ?? 0.25
+      if (Math.random() < xpChance) {
+        g.powers.push({ x, y, vy: 130, type: "xp_coin", t: 0 })
+      }
+    }
+
     if (this.powersBlocked()) return
     if (Math.random() < 0.12) {
       const type = this.pickPowerType()
@@ -215,16 +228,20 @@ export class PowersSystem {
     const g = this.g
     const p = g.paddle
     const magnetLvl = g.coinMagnetLevel ?? 0
+    const isPlatformMagnetActive = g.time < g.magnetUntil
+    const hasMagnet = magnetLvl > 0 || isPlatformMagnetActive
     for (const pw of g.powers) {
       pw.t += dt
       pw.y += pw.vy * dt
       pw.x += Math.sin(pw.t * 4) * 14 * dt
-      // Монетный магнит: бонусы притягиваются к центру ракетки при приближении
-      if (magnetLvl > 0) {
+      // Монетный и платформенный магнит: притягивание бонусов и кристаллов биогеля к ракетке
+      if (hasMagnet) {
+        const pullPower = isPlatformMagnetActive ? 2.5 : magnetLvl
+        const pullDist = isPlatformMagnetActive ? 320 : 260
         const dy = p.y - pw.y
-        if (dy > 0 && dy < 260 && Math.abs(pw.x - p.x) < p.w / 2 + 140) {
+        if (dy > 0 && dy < pullDist && Math.abs(pw.x - p.x) < p.w / 2 + 150) {
           const sign = Math.sign(p.x - pw.x)
-          pw.x += sign * Math.min(Math.abs(p.x - pw.x), 110 * magnetLvl * dt)
+          pw.x += sign * Math.min(Math.abs(p.x - pw.x), 110 * pullPower * dt)
         }
       }
       // Ловля на верхней поверхности: купол поднимает зону над телом ракетки
