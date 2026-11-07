@@ -228,6 +228,10 @@ export interface HudData {
   topBossRush?: ScoreEntry[]
   /** Индекс текущего босса в режиме «Босс-раш» (0..7). */
   bossRushIndex?: number
+  /** Секунды выживания в бесконечном режиме (T-078). */
+  endlessSurvivalSeconds?: number
+  /** Адаптивное время угрозы в бесконечном режиме (T-078). */
+  endlessThreatTime?: number
 }
 
 export interface CampaignShopItem {
@@ -276,6 +280,8 @@ export interface CampaignEventData {
 export interface ScoreEntry {
   score: number
   nick: string
+  /** Время выживания в секундах (для бесконечного режима, T-078). */
+  timeSeconds?: number
 }
 
 export type BlockShape = "circle" | "ellipse" | "rect" | "round_rect"
@@ -333,6 +339,8 @@ export interface Block {
   bolt?: boolean
   /** Бомба бьёт по ракетке (а не по блокам). */
   hitsPaddle?: boolean
+  /** Падающий метеорит во время метеоритного шквала (T-078). */
+  isMeteor?: boolean
   /** Клешня босса-краба (левая или правая): отбивает мяч с ускорением. */
   isClaw?: boolean
   clawSide?: "left" | "right"

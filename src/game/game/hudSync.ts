@@ -18,7 +18,9 @@ export function saveTop(g: Game) {
   const withNick = (list: ScoreEntry[]): ScoreEntry[] =>
     g.nick ? list.map((e) => (e.nick ? e : { ...e, nick: g.nick })) : list
   if (g.mode === "endless") {
-    g.topEndless = withNick([...g.topEndless, entry])
+    const survivalSeconds = Math.max(0, Math.round(g.time - (g.endlessStartTime ?? g.time)))
+    const endlessEntry: ScoreEntry = { ...entry, timeSeconds: survivalSeconds }
+    g.topEndless = withNick([...g.topEndless, endlessEntry])
       .sort((a, b) => b.score - a.score)
       .slice(0, 5)
     lsSet("sharoboy-top-endless", JSON.stringify(g.topEndless))
@@ -195,6 +197,11 @@ export function pushHud(g: Game) {
         ? Object.keys(g.endlessEvolutions).filter((k) => g.endlessEvolutions[k])
         : undefined,
     orbitalArmadaCooldown: g.mode === "endless" ? g.orbitalArmadaCooldown : undefined,
+    endlessSurvivalSeconds:
+      g.mode === "endless"
+        ? Math.max(0, Math.round(g.time - (g.endlessStartTime ?? g.time)))
+        : undefined,
+    endlessThreatTime: g.mode === "endless" ? g.endlessThreatTime : undefined,
     bossTransmission: g.bossTransmission,
     bossDialog: g.bossTransmission,
     finalBossDefeated: g.finalBossDefeated,

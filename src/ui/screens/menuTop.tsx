@@ -1,6 +1,7 @@
 import { LEADERBOARD_ENABLED } from "../../config"
 import type { GlobalScore, LeadPeriod, ScreenFilter } from "../../game/leaderboard"
 import type { HudData } from "../../game/types"
+import { formatSurvivalTime } from "../../game/endlessEscalation"
 
 import { MenuSection, screenTag } from "./shared"
 
@@ -94,7 +95,14 @@ export function MenuRecords({ hud, asSection = false }: { hud: HudData; asSectio
                 </span>
                 <span className="ml-2 min-w-0 truncate text-foam">{s.nick || "—"}</span>
                 <span className="mx-3 flex-1 border-b border-dotted border-line" />
-                <span className="text-foam tabular-nums">{s.score.toLocaleString("ru-RU")}</span>
+                <span className="text-foam tabular-nums">
+                  {s.score.toLocaleString("ru-RU")}
+                  {s.timeSeconds !== undefined && (
+                    <span className="ml-2 font-mono text-xs text-gold/90">
+                      ⏱ {formatSurvivalTime(s.timeSeconds)}
+                    </span>
+                  )}
+                </span>
               </li>
             ))}
           </ol>

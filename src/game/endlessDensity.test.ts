@@ -293,5 +293,51 @@ describe("endlessDensity (T-075: Автобалансир плотности п�
       // Число блоков никогда не должно превышать жесткий лимит 45
       expect(finalCount).toBeLessThanOrEqual(ENDLESS_DENSITY_HARD_CAP)
     })
+
+    it("масштабирует характеристики блоков по индексу угрозы threatTime (T-078)", () => {
+      // Tier 0 (ранняя игра, 0:00)
+      const w0 = makeMockPowersWorld({ w: 960, h: 600, blocks: [] })
+      for (let i = 0; i < 20; i++) spawnGovernorBlock(w0, 20, 0)
+      expect(w0.blocks.length).toBe(20)
+      expect(w0.blocks.every((b) => b.hp >= 1 && b.hp <= 2)).toBe(true)
+      expect(w0.blocks.every((b) => !b.sp?.armor)).toBe(true)
+
+      // Tier 1 (4:30+, threat 300): появление брони I
+      const w1 = makeMockPowersWorld({ w: 960, h: 600, blocks: [] })
+      for (let i = 0; i < 50; i++) spawnGovernorBlock(w1, 20, 300)
+      expect(w1.blocks.some((b) => b.sp?.armor === 1)).toBe(true)
+      expect(w1.blocks.every((b) => b.hp >= 2 && b.hp <= 3)).toBe(true)
+
+      // Tier 2 (9:00+, threat 700): фазовые и цепные блоки
+      const w2 = makeMockPowersWorld({ w: 960, h: 600, blocks: [] })
+      for (let i = 0; i < 50; i++) spawnGovernorBlock(w2, 20, 700)
+      expect(w2.blocks.some((b) => b.sp?.phase || b.sp?.brittle)).toBe(true)
+
+      // Tier 3 (15:00+, threat 1000): броня II и магниты
+      const w3 = makeMockPowersWorld({ w: 960, h: 600, blocks: [] })
+      for (let i = 0; i < 50; i++) spawnGovernorBlock(w3, 20, 1000)
+      expect(w3.blocks.some((b) => b.sp?.armor === 2)).toBe(true)
+      expect(w3.blocks.some((b) => b.sp?.magnet)).toBe(true)
+
+      // При активном боссе блоки спавнятся со щитом/бронёй
+      const wBoss = makeMockPowersWorld({
+        w: 960,
+        h: 600,
+        blocks: [],
+        boss: {
+          x: 400,
+          y: 150,
+          r: 40,
+          hp: 100,
+          maxHp: 100,
+          baseY: 150,
+          t: 0,
+          flash: 0,
+          dropTimer: 5,
+        },
+      })
+      for (let i = 0; i < 20; i++) spawnGovernorBlock(wBoss, 20, 100)
+      expect(wBoss.blocks.every((b) => (b.sp?.armor ?? 0) >= 1)).toBe(true)
+    })
   })
 })

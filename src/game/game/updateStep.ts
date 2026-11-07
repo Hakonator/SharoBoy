@@ -6,6 +6,7 @@ import { stepGravitationalFocus } from "../situational"
 import { updateActiveChallenge } from "../campaignChallenges"
 import { updateSparkAura } from "../physics/spark"
 import { stepEndlessEnergyBuffer, tryTriggerOrbitalArmadaSave } from "../endlessMutations"
+import { stepEndlessMilestones } from "../endlessEscalation"
 
 import { pushHud, syncEffectsHud } from "./hudSync"
 import { applyFishWake, updateMouthBubbles } from "./minibossFx"
@@ -124,6 +125,7 @@ export function update(g: Game, dt: number) {
   if (g.orbitalArmadaCooldown && g.orbitalArmadaCooldown > 0) {
     g.orbitalArmadaCooldown = Math.max(0, g.orbitalArmadaCooldown - dt)
   }
+  stepEndlessMilestones(g, dt)
   stepGravitationalFocus(g, dt)
   g.bossSys.step(dt)
   /* Очереди отложенных событий: zero-alloc drain in-place. Нулевые задачи
@@ -138,13 +140,16 @@ export function update(g: Game, dt: number) {
      шар бьётся о пустоту, а зачистка уровня не наступает. Убираем их сразу. */
   if (
     !g.bossSys.boss &&
-    g.blocks.some((b) => b.bomb || b.minionOrbit || b.isCryoPart || b.isLampreySeg || b.isClaw)
+    g.blocks.some(
+      (b) => (b.bomb && !b.isMeteor) || b.minionOrbit || b.isCryoPart || b.isLampreySeg || b.isClaw
+    )
   ) {
     /* Список частей тела обязан совпадать с цепочкой взрывов в
        `BossSystem.kill()`: то, что рисует только рендер босса, не должно
        переживать его смерть. */
     for (const b of g.blocks) {
-      if (b.bomb || b.minionOrbit || b.isCryoPart || b.isLampreySeg || b.isClaw) b.dead = true
+      if ((b.bomb && !b.isMeteor) || b.minionOrbit || b.isCryoPart || b.isLampreySeg || b.isClaw)
+        b.dead = true
     }
     compactInPlace(g.blocks, (b) => !b.dead)
   }
@@ -155,14 +160,14 @@ export function update(g: Game, dt: number) {
      Остатки арены убирает `BossSystem.kill()`; страховка ниже снимет то, что
      босс рисует сам, но не пометил как своё. */
   const checkVictory = (): boolean => {
+    // В бесконечном режиме («Выживание в Бездне», T-075) бой непрерывен:
+    // автобалансир плотности держит 25–35 блоков, пересборки уровня нет.
+    if (g.mode === "endless" && !g.debugBossType) return false
     if (g.bossSys.boss) return false
     if (g.bossDefeated) return true
     if (g.mode === "custom" && g.customWinCondition?.kind === "targets") {
       return g.customTargetBlocks.every((block) => block.dead)
     }
-    // В бесконечном режиме («Выживание в Бездне», T-075) бой непрерывен:
-    // автобалансир плотности держит 25–35 блоков, пересборки уровня нет.
-    if (g.mode === "endless") return false
     return g.blocks.length === 0 || g.blocks.every((b) => b.dead)
   }
 
@@ -183,7 +188,10 @@ export function update(g: Game, dt: number) {
     stopWeaponsAndAura(g)
   }
 
-  const frozen = g.transition > 0 || g.bannerTimer > 1.1 || g.countdown > 0
+  const frozen =
+    g.transition > 0 ||
+    (g.mode === "endless" ? g.bannerTimer > 2.0 : g.bannerTimer > 1.1) ||
+    g.countdown > 0
   if (!frozen && !isLevelCleared) {
     if (g.activeChallenge) {
       updateActiveChallenge(g.activeChallenge, dt, {

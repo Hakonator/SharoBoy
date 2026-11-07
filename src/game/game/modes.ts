@@ -77,6 +77,12 @@ export function startEndless(g: Game) {
   g.endlessVortexCoins = 0
   g.orbitalArmadaCooldown = 0
   g.endlessShieldTimer = 0
+  g.endlessStartTime = g.time
+  g.endlessMilestonesTriggered = {}
+  g.endlessThreatTime = 0
+  g.endlessSurvivalSeconds = 0
+  g.endlessMeteorTimer = 0
+  g.endlessMeteorSpawnCooldown = 0
 
   g.runSectorStartTime = g.time
   g.levelScoreStart = g.score
@@ -265,6 +271,12 @@ export function toMenu(g: Game) {
   g.endlessVortexCoins = 0
   g.orbitalArmadaCooldown = 0
   g.endlessShieldTimer = 0
+  g.endlessStartTime = g.time
+  g.endlessMilestonesTriggered = {}
+  g.endlessThreatTime = 0
+  g.endlessSurvivalSeconds = 0
+  g.endlessMeteorTimer = 0
+  g.endlessMeteorSpawnCooldown = 0
   g.activeChallenge = null
   applyTrack(g)
   g.balls = []

@@ -1,6 +1,8 @@
 import type { PowersWorld } from "./powers"
 import type { Block } from "./types"
-import { fitTilt, rand } from "./utils"
+import type { BlockSpecial } from "./blockKinds"
+import { clamp, fitTilt, rand } from "./utils"
+import { getEndlessBlockTierSpec } from "./endlessEscalation"
 
 /** Целевой минимум активных блоков на арене выживания (T-075). */
 export const ENDLESS_DENSITY_MIN = 25
@@ -59,10 +61,14 @@ export function getEndlessSpawnBatchSize(liveCount: number): number {
 }
 
 /**
- * Спавн единичного блока в безопасной зоне арены без перекрытия других блоков.
+ * Спавн единичного блока в безопасной зоне арены без перекрытия других блоков
+ * с учётом прогрессии тиров по индексу угрозы (T-078).
  * Возвращает `true`, если блок успешно размещён, или `false`, если не нашлось свободного места.
  */
-export function spawnGovernorBlock(g: PowersWorld, maxAttempts = 20): boolean {
+export function spawnGovernorBlock(g: PowersWorld, maxAttempts = 20, threatTime?: number): boolean {
+  const effectiveThreat = threatTime ?? g.endlessThreatTime ?? 0
+  const tierSpec = getEndlessBlockTierSpec(effectiveThreat)
+
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const kind = Math.random() < 0.6 ? "circle" : Math.random() < 0.5 ? "eh" : "ev"
     let rx: number
@@ -99,9 +105,46 @@ export function spawnGovernorBlock(g: PowersWorld, maxAttempts = 20): boolean {
     }
     if (overlaps) continue
 
-    const hroll = Math.random()
-    const hp = (hroll < 0.78 ? 1 : hroll < 0.95 ? 2 : 3) as 1 | 2 | 3
+    // Генерация HP по спецификации тира (T-078)
+    const hpSpread = tierSpec.hpMax - tierSpec.hpMin
+    const rolledHp =
+      hpSpread > 0 ? Math.round(tierSpec.hpMin + Math.random() * hpSpread) : tierSpec.hpMin
+    const hp = Math.max(1, rolledHp)
+    const tier = clamp(hp, 1, 3) as 1 | 2 | 3
     const rot = kind !== "circle" && Math.random() < 0.5 ? fitTilt(rx, ry, 60, 46) : 0
+
+    // Специальные свойства блока (броня, фаза, магнит, хрупкость, воронка)
+    const sp: BlockSpecial = {}
+    let hasSpecial = false
+
+    // Рубеж 15:00: пока босс жив на арене, блоки спавнятся со щитом/бронёй
+    const bossShieldActive = g.boss !== null
+    if (bossShieldActive || (tierSpec.armorChance > 0 && Math.random() < tierSpec.armorChance)) {
+      const armorVal = bossShieldActive ? Math.max(1, tierSpec.armorValue) : tierSpec.armorValue
+      sp.armor = armorVal
+      sp.armorMax = armorVal
+      hasSpecial = true
+    }
+
+    if (tierSpec.brittleChance > 0 && Math.random() < tierSpec.brittleChance) {
+      sp.brittle = { radius: 75, damage: 1 }
+      hasSpecial = true
+    }
+
+    if (tierSpec.phaseChance > 0 && Math.random() < tierSpec.phaseChance) {
+      sp.phase = { period: 4.0, active: 2.6, offset: rand(0, Math.PI * 2) }
+      hasSpecial = true
+    }
+
+    if (tierSpec.magnetChance > 0 && Math.random() < tierSpec.magnetChance) {
+      sp.magnet = { radius: 85, force: 130 }
+      hasSpecial = true
+    }
+
+    if (tierSpec.gravityWellChance > 0 && Math.random() < tierSpec.gravityWellChance) {
+      sp.gravityWell = { radius: 180, force: 2200 }
+      hasSpecial = true
+    }
 
     const newBlock: Block = {
       x: cx,
@@ -112,7 +155,7 @@ export function spawnGovernorBlock(g: PowersWorld, maxAttempts = 20): boolean {
       circle: kind === "circle",
       hp,
       maxHp: hp,
-      tier: hp,
+      tier,
       flash: 1,
       seed: rand(0, Math.PI * 2),
       dead: false,
@@ -122,6 +165,7 @@ export function spawnGovernorBlock(g: PowersWorld, maxAttempts = 20): boolean {
       swayPh: 0,
       bomb: false,
       splits: Math.random() < 0.05,
+      ...(hasSpecial ? { sp } : {}),
     }
 
     g.blocks.push(newBlock)
@@ -142,12 +186,13 @@ export function spawnGovernorBlock(g: PowersWorld, maxAttempts = 20): boolean {
 }
 
 /**
- * Шаг автобалансира плотности поля (T-075):
+ * Шаг автобалансира плотности поля (T-075, T-078):
  * - Поддерживает целевую плотность 25–35 блоков.
  * - При резком уничтожении блоков мгновенно срезает таймер спавна до <= 0.8 с.
  * - При переполнении (>= 45 блоков) замораживает спавн.
+ * - Учитывает индекс угрозы (threatTime) для прогрессии тиров блоков.
  */
-export function stepEndlessDensityGovernor(g: PowersWorld, dt: number): void {
+export function stepEndlessDensityGovernor(g: PowersWorld, dt: number, threatTime?: number): void {
   const liveCount = countLiveBlocks(g.blocks)
 
   // 1. При переполнении спавн полностью блокируется
@@ -169,8 +214,9 @@ export function stepEndlessDensityGovernor(g: PowersWorld, dt: number): void {
   const batchSize = getEndlessSpawnBatchSize(liveCount)
   g.spawnTimer = getEndlessSpawnInterval(liveCount)
 
+  const effectiveThreat = threatTime ?? g.endlessThreatTime ?? 0
   for (let i = 0; i < batchSize; i++) {
     if (countLiveBlocks(g.blocks) >= ENDLESS_DENSITY_HARD_CAP) break
-    spawnGovernorBlock(g)
+    spawnGovernorBlock(g, 20, effectiveThreat)
   }
 }

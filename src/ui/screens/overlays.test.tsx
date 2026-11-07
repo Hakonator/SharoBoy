@@ -390,4 +390,20 @@ describe("PauseScreen & TacticalModulesPanel", () => {
     expect(html).toContain("Разрывной заряд")
     expect(html).toContain("★4")
   })
+
+  it("отображает время выживания на экране Game Over в бесконечном режиме (T-078)", () => {
+    const hud: HudData = {
+      ...baseHud,
+      mode: "endless",
+      wave: 8,
+      endlessSurvivalSeconds: 615, // 10:15
+    }
+    const html = renderToStaticMarkup(
+      <GameOverScreen hud={hud} topSubmit={<div />} onRestart={() => {}} onMenu={() => {}} />
+    )
+    expect(html).toContain("ИГРА ОКОНЧЕНА")
+    expect(html).toContain("ДОСТИГНУТА ВОЛНА 8")
+    expect(html).toContain("endless-gameover-time")
+    expect(html).toContain("⏱ ВРЕМЯ ВЫЖИВАНИЯ: 10:15")
+  })
 })

@@ -310,6 +310,31 @@ describe("HudOverlay: кнопка быстрого пропуска уровн�
     expect(html).toContain("★5")
   })
 
+  it("отображает секундомер времени выживания в HUD бесконечного режима (T-078)", () => {
+    const hud = makeHud("playing")
+    hud.mode = "endless"
+    hud.endlessSurvivalSeconds = 270 // 4:30
+    hud.endlessXp = { level: 3, currentXp: 40, requiredXp: 180, totalXp: 40 }
+    const html = renderToStaticMarkup(
+      <HudOverlay
+        hud={hud}
+        inGame
+        portrait={false}
+        onPause={() => {}}
+        onMute={() => {}}
+        onMusic={() => {}}
+        onMusicVolume={() => {}}
+        onSfxVolume={() => {}}
+        debug={false}
+        onDebugSkipLevel={() => {}}
+        onExitCustomMap={() => {}}
+      />
+    )
+    expect(html).toContain("endless-stopwatch")
+    expect(html).toContain("⏱ 4:30")
+    expect(html).toContain("⏱ 4:30 · Волна 1 · ∞")
+  })
+
   it("отображает подсказку заряженного отскока при charge >= 1.0 и прогресс при 0 < charge < 1.0 (T-060)", () => {
     const hudFull = makeHud("playing")
     hudFull.charge = 1.0

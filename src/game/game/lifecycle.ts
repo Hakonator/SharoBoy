@@ -107,10 +107,11 @@ export function loadScoreEntries(g: Game, key: string): ScoreEntry[] {
           return { score: item, nick: "" }
         }
         if (typeof item === "object" && item !== null && "score" in item) {
-          const entry = item as { score: unknown; nick?: unknown }
+          const entry = item as { score: unknown; nick?: unknown; timeSeconds?: unknown }
           return {
             score: typeof entry.score === "number" ? entry.score : 0,
             nick: typeof entry.nick === "string" ? entry.nick : "",
+            timeSeconds: typeof entry.timeSeconds === "number" ? entry.timeSeconds : undefined,
           }
         }
         return null

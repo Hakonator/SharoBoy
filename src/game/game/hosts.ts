@@ -269,6 +269,9 @@ export function makePowersHost(g: Game): PowersWorld {
         gainEndlessXp(g, amount)
       }
     },
+    get endlessThreatTime() {
+      return g.endlessThreatTime
+    },
     get xpCoinChance() {
       const catalystBonus = getBiogelCatalystDropBonus(g.endlessUpgrades?.biogel_catalyst ?? 0)
       return Math.min(1.0, 0.25 + catalystBonus)

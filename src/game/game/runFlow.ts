@@ -181,8 +181,12 @@ export function onBossKilled(g: Game) {
   g.runBossKills++
   // Задания дня: «Казнь босса» считает победы над боссами в любом режиме (T-059).
   recordQuestProgress({ bossKills: 1 })
-  if (g.mode === "endless" && g.endlessXp) {
-    gainEndlessXp(g, 100)
+  if (g.mode === "endless" && !g.debugBossType) {
+    if (g.endlessXp) {
+      gainEndlessXp(g, 100)
+    }
+    g.bossDefeated = false
+    return
   }
   /* Победа над боссом сама по себе закрывает уровень: `updateStep` считает
      `bossDefeated` достаточным условием и не ждёт зачистки остатков арены. */

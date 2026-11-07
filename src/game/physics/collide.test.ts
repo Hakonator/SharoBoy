@@ -86,7 +86,8 @@ function makeWorld(
   pierce: boolean,
   explosive = false,
   time = 0,
-  big = false
+  big = false,
+  debugBallDamage = 1
 ): PhysicsWorld {
   const world = {
     w: 400,
@@ -132,7 +133,7 @@ function makeWorld(
     damageMiniboss() {},
     onBombHitPaddle() {},
     pushHud() {},
-    debugBallDamage: 1,
+    debugBallDamage,
   } as unknown as PhysicsWorld
   return world
 }
@@ -639,8 +640,7 @@ describe("Синергии боевых механик (T-040, §3.1 Roadmap)", 
       far.hp = 10
 
       let explosionPlayed = false
-      const world = makeWorld([source, near, far], false, false)
-      world.debugBallDamage = 3
+      const world = makeWorld([source, near, far], false, false, 0, false, 3)
       world.sfx.explosion = () => {
         explosionPlayed = true
       }

@@ -22,6 +22,7 @@ import {
   ENDLESS_MUTATIONS,
   type EndlessMutationId,
 } from "../../game/endlessMutations"
+import { formatSurvivalTime } from "../../game/endlessEscalation"
 
 /** Наложение во время игры: верхний HUD-бар, цели на мобильных, эффекты, подсказки, баннер. */
 export function HudOverlay({
@@ -448,7 +449,7 @@ export function HudOverlay({
                     {hud.mode === "boss_rush"
                       ? `⚡ Босс-раш · Босс ${hud.level}/8 · ${hud.levelName}`
                       : hud.mode === "endless"
-                        ? `Волна ${hud.wave} · ∞`
+                        ? `⏱ ${formatSurvivalTime(hud.endlessSurvivalSeconds ?? 0)} · Волна ${hud.wave} · ∞`
                         : hud.mode === "daily"
                           ? `📅 День · Уровень ${hud.level}/${hud.levelCount} · ${hud.levelName}`
                           : `Уровень ${hud.level}/${hud.levelCount} · ${hud.levelName}`}
@@ -478,6 +479,12 @@ export function HudOverlay({
               className="shrink-0 rounded-full border border-cyan-400/50 bg-cyan-500/20 px-2.5 py-0.5 font-display text-[11px] font-bold tracking-wider text-cyan-300 shadow-[0_0_8px_rgba(56,189,248,0.3)]"
             >
               🧬 УР. {hud.endlessXp.level}
+            </span>
+            <span
+              data-testid="endless-stopwatch"
+              className="shrink-0 rounded-full border border-gold/40 bg-gold/15 px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider text-gold shadow-[0_0_8px_rgba(255,201,77,0.3)] tabular-nums"
+            >
+              ⏱ {formatSurvivalTime(hud.endlessSurvivalSeconds ?? 0)}
             </span>
             <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-deep/80 border border-cyan-500/20">
               <div

@@ -10,6 +10,7 @@ import {
   ENDLESS_MUTATIONS,
   type EndlessMutationId,
 } from "../../game/endlessMutations"
+import { formatSurvivalTime } from "../../game/endlessEscalation"
 
 /** Прозрачная таблица детализации очков (Score Breakdown). */
 export function ScoreBreakdownTable({ breakdown }: { breakdown: RunScoreBreakdown }) {
@@ -315,8 +316,18 @@ export function GameOverScreen({
           </div>
         )}
         {hud.mode === "endless" && (
-          <div className="mt-4 font-display text-sm tracking-wider text-cyan-neon">
-            ДОСТИГНУТА ВОЛНА {hud.wave}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <div className="font-display text-sm tracking-wider text-cyan-neon">
+              ДОСТИГНУТА ВОЛНА {hud.wave}
+            </div>
+            {hud.endlessSurvivalSeconds !== undefined && (
+              <div
+                data-testid="endless-gameover-time"
+                className="rounded border border-cyan-neon/30 bg-cyan-neon/10 px-2.5 py-0.5 font-display text-xs tracking-wider text-cyan-neon"
+              >
+                ⏱ ВРЕМЯ ВЫЖИВАНИЯ: {formatSurvivalTime(hud.endlessSurvivalSeconds)}
+              </div>
+            )}
           </div>
         )}
         {hud.mode === "daily" && (

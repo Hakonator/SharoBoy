@@ -69,6 +69,8 @@ export interface PowersWorld {
   addCoins(n: number): void
   /** Начисление опыта биогеля при подборе xp_coin (T-074). */
   gainXp?(amount: number): void
+  /** Адаптивное время угрозы в бесконечном режиме (T-078). */
+  readonly endlessThreatTime?: number
   /** Базовый шанс выпадения xp_coin из разрушенного блока в бесконечном режиме. */
   readonly xpCoinChance?: number
   /** Радиус дистанционного притяжения монеток биогеля (T-076). */
@@ -92,11 +94,11 @@ export class PowersSystem {
   /** Периодически в верхней зоне появляются новые блоки (в основном одноразовые). */
   periodicSpawn(dt: number) {
     const g = this.g
-    if (g.boss) return
     if (g.mode === "endless") {
-      stepEndlessDensityGovernor(g, dt)
+      stepEndlessDensityGovernor(g, dt, g.endlessThreatTime)
       return
     }
+    if (g.boss) return
     g.spawnTimer -= dt
     if (g.spawnTimer > 0) return
     g.spawnTimer = rand(16, 22)
