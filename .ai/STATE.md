@@ -1,6 +1,40 @@
 # Agent State
 
-**Последнее обновление**: 2026-11-07 (Коммит 523cb0d: T-075 Автобалансир плотности поля Dynamic Density Governor)
+**Последнее обновление**: 2026-11-07 (Коммит 29bcb59: T-076 Пул уровневых мутаций и перк «Хроно-демпфер»)
+
+**СДЕЛАНО (07.11.2026) — Пул уровневых мутаций и перк «Хроно-демпфер» (T-076, Vampire Survivors Core):**
+
+1. **Каталог уровневых мутаций и математика эффектов (`src/game/endlessMutations.ts`):**
+   - Реализован каталог из 6 уровневых мутаций с прогрессивным развитием до максимального ранга (1–5 звёзд):
+     - `kinetic_impulse` (ур. 1–5): плоский бонус к базовому урону шара $+1 \to +2 \to +3 \to +4 \to +6$.
+     - `chrono_damper` (ур. 1–4): мультипликативное замедление скорости шара $-8\% \to -15\% \to -22\% \to -30\%$ и компенсационный рост урона шара $+25\% \to +50\% \to +75\% \to +100\%$.
+     - `biogel_catalyst` (ур. 1–5): рост шанса выпадения кристаллов биогеля $+15\% \to +30\% \to +45\% \to +60\% \to +75\%$.
+     - `biogel_magnet` (ур. 1–5): радиус автономного притягивания монет биогеля к платформе $80 \to 160 \to 260 \to 380 \to 550$ px.
+     - `multiball_core` (ур. 1–3): $+1$ постоянный шар на арене без штрафа к урону за каждый уровень мутации.
+     - `energy_buffer` (ур. 1–3): пассивная регенерация защитного силового поля каждые $30 \to 22 \to 15$ секунд при отсутствии щита.
+   - Утилиты расчёта бонусов: `getKineticImpulseDamageBonus`, `getChronoDamperSpeedMultiplier`, `getChronoDamperDamageMultiplier`, `getBiogelCatalystDropBonus`, `getBiogelMagnetRadius`, `getEnergyBufferInterval`.
+   - Отрисовка рангов звёздами: `renderStars(level, maxLevel)` $\to$ `★☆☆☆☆` .. `★★★★★`.
+   - Детерминированный ролл мутаций `rollEndlessMutationOptions(upgrades, rng, count)` с автоматическим исключением мутаций, достигших максимального уровня.
+   - Применение эффектов `applyEndlessMutation(g, id)` с мгновенным спавном дополнительных шаров для `multiball_core`.
+   - Цикл регенерации щита `stepEndlessEnergyBuffer(g, dt)`.
+
+2. **Интеграция с физикой и игровым миром:**
+   - `src/game/physics/speed.ts` & `src/game/physics.ts`: параметр `chronoDamperMult` интегрирован в `ballSpeedMult`, плавно замедляя шары в соответствии с уровнем перка.
+   - `src/game/powers.ts`: в `updatePowers` монетки биогеля притягиваются к ракетке при попадании в зону `biogelMagnetRadius`. В `dropPower` бонус шанса от катализатора суммируется с базовой вероятностью. При мутаторе «Сухой закон» (`no_powers`) дроп XP-монет блокируется.
+   - `src/game/game/hosts.ts`: расчет эффективного урона в `makePhysicsHost` объединяет плоский бонус «Кинетического импульса» и процентный множитель «Хроно-демпфера»: `Math.round((baseDmg + kineticBonus) * chronoMult)`.
+   - `src/game/game/updateStep.ts`: вызов `stepEndlessEnergyBuffer(g, dt)` встроен в основной шаг симуляции.
+   - `src/game/game/runFlow.ts`: выбор мутации в `pickWaveDraft` увеличивает уровень в `endlessUpgrades`, выдаёт всплывающий бейдж с рангом и звёздами, и непрерывно открывает следующий драфт при наличии очереди `endlessPendingLevelUps`.
+
+3. **Интерфейс карточек и HUD (`WaveDraftModal.tsx`, `hud.tsx`):**
+   - `WaveDraftModal`: карточки выбора обогащены отображением рангов `★`, дельты прогресса («Урон: +2 → +3», «Скорость: -15% → -22%»), бейджа `НОВЫЙ` / `УРОВЕНЬ X → Y`, и горячих клавиш `[1]`, `[2]`, `[3]`.
+   - `hud.tsx`: для режима `endless` добавлен бейдж собранного билда `endlessMutationsBadge` с компактными иконками и количеством звёзд (`★2`, `★3`).
+
+4. **Качество и тестирование:**
+   - Создан `src/game/endlessMutations.test.ts` (18 тестов).
+   - Расширены `physics/speed.test.ts` (+2 теста), `powers.test.ts` (+1 тест), `WaveDraftModal.test.tsx` (+1 тест), `hud.test.tsx` (+1 тест), `endlessDraft.integration.test.ts` (+1 тест).
+   - 98 тестовых файлов / **1067 тестов** — 100% pass (+23 теста).
+   - TypeScript `tsc --noEmit`, ESLint, Prettier, Vite production build — 100% чистые.
+   - Зафиксирован коммит: `29bcb59`.
 
 **СДЕЛАНО (07.11.2026) — Автобалансир плотности поля (T-075, Vampire Survivors Core):**
 
