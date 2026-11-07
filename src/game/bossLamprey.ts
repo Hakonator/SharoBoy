@@ -15,7 +15,7 @@
  *
  * Чистая логика без обращений к движку — взаимодействие через BossHost.
  */
-import type { Block, BossState } from "./types"
+import type { Block, BossState, DuoBossKind } from "./types"
 import type { BossHost } from "./boss"
 import { clamp } from "./utils"
 
@@ -85,9 +85,20 @@ export function buildLamprey(
   w: number,
   h: number,
   top: number,
-  hp = 60
+  hp = 60,
+  opts?: {
+    ownerBossId?: number
+    duoOffset?: number
+    duoName?: string
+    duoColor?: string
+    isDuoBoss?: boolean
+    duoBossKind?: DuoBossKind
+    startAng?: number
+    angryAt?: number
+    lastStandAt?: number
+  }
 ): { boss: BossState; blocks: Block[] } {
-  const startAng = -Math.PI / 2
+  const startAng = opts?.startAng ?? -Math.PI / 2
   const pts = lampreySegments(w, h, top, startAng)
   const head = pts[0]
   const bo: BossState = {
@@ -108,24 +119,44 @@ export function buildLamprey(
     totalTentacles: LAMPREY_SEGMENTS,
     // вместо мин — электрические разряды (см. stepLamprey)
     bombEvery: 0,
+    angryAt: opts?.angryAt,
+    lastStandAt: opts?.lastStandAt,
+    ownerBossId: opts?.ownerBossId,
+    duoOffset: opts?.duoOffset,
+    duoName: opts?.duoName,
+    duoColor: opts?.duoColor,
+    isDuoBoss: opts?.isDuoBoss,
+    duoBossKind: opts?.duoBossKind,
   }
 
-  const blocks: Block[] = pts.map((p, i) => makeSegment(p.x, p.y, i))
+  const blocks: Block[] = pts.map((p, i) => makeSegment(p.x, p.y, i, opts?.ownerBossId))
   return { boss: bo, blocks }
 }
 
 /** Сколько живых сегментов тела (без головы) ещё держат оборону. */
-export function lampreyTailAlive(blocks: Block[]): number {
-  return blocks.filter((b) => b.isLampreySeg && !b.dead && (b.lampreySeg ?? 0) > 0).length
+export function lampreyTailAlive(blocks: Block[], ownerBossId?: number): number {
+  return blocks.filter(
+    (b) =>
+      b.isLampreySeg &&
+      !b.dead &&
+      (b.lampreySeg ?? 0) > 0 &&
+      (ownerBossId === undefined || b.ownerBossId === undefined || b.ownerBossId === ownerBossId)
+  ).length
 }
 
 /** Жива ли голова (сегмент 0). Без головы минога не двигается и не стреляет. */
-export function lampreyHeadAlive(blocks: Block[]): boolean {
-  return blocks.some((b) => b.isLampreySeg && !b.dead && b.lampreySeg === 0)
+export function lampreyHeadAlive(blocks: Block[], ownerBossId?: number): boolean {
+  return blocks.some(
+    (b) =>
+      b.isLampreySeg &&
+      !b.dead &&
+      b.lampreySeg === 0 &&
+      (ownerBossId === undefined || b.ownerBossId === undefined || b.ownerBossId === ownerBossId)
+  )
 }
 
 /** Один сегмент тела миноги как блок (общий конструктор спавна и реванша). */
-function makeSegment(x: number, y: number, i: number): LampreySegmentBlock {
+function makeSegment(x: number, y: number, i: number, ownerBossId?: number): LampreySegmentBlock {
   const r = segRadius(i)
   const segHp = LAMPREY_SEG_HP[i] ?? 2
   return {
@@ -149,19 +180,19 @@ function makeSegment(x: number, y: number, i: number): LampreySegmentBlock {
     splits: false,
     isLampreySeg: true,
     lampreySeg: i,
+    ownerBossId,
   }
 }
 
 /**
- * Уборка тела после смерти босса. Сегменты — блоки уровня: если оставить их,
- * зачистка уровня никогда не наступит (шар бьётся о невидимую преграду, потому
- * что тело рисует рендер босса, а не drawBlocks). Сюда же попадают разряды
- * головы (`bomb`-снаряды): с уходом `bo` они перестают двигаться, но остаются
- * в `g.blocks` и держат зачистку, а рисуются только рендером босса — то есть
- * превращаются в те же невидимые преграды в разных точках арены.
+ * Уборка тела после смерти босса.
  */
-export function clearLamprey(blocks: Block[]) {
-  for (const b of blocks) if (b.isLampreySeg || b.lampreyBolt) b.dead = true
+export function clearLamprey(blocks: Block[], ownerBossId?: number) {
+  for (const b of blocks) {
+    if (ownerBossId !== undefined && b.ownerBossId !== undefined && b.ownerBossId !== ownerBossId)
+      continue
+    if (b.isLampreySeg || b.lampreyBolt) b.dead = true
+  }
 }
 
 /**

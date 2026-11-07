@@ -18,6 +18,7 @@ import { openCampaignShop } from "../campaignShop"
 import { buildCampaignEvent, buildTerminalStoryEvent } from "../campaignEvents"
 import { initActiveChallenge } from "../campaignChallenges"
 import { SHUTTLE_CLASSES, SHUTTLE_CLASSES_MAP } from "../campaignClasses"
+import { buildDuoBossArena } from "../bossDuo"
 
 import { applyTrack } from "./audioControls"
 import { pushHud, setBanner } from "./hudSync"
@@ -34,7 +35,8 @@ import {
   buildLampreyBossLevel,
   serveBall,
 } from "./levelBuild"
-import { addMiniboss } from "./minibossRuntime"
+import { addMiniboss, resetMiniboss } from "./minibossRuntime"
+import { blockTop } from "./paddleControl"
 import { applyUpgrades } from "./progress"
 import { resetRun } from "./runFlow"
 
@@ -388,6 +390,26 @@ export function startMapBattle(g: Game, node: CampaignNode) {
   g.campaignEvent = null
   g.campaignEventData = null
   g.campaignShop = null
+
+  if (node.isDuoBoss && node.duoBossKind) {
+    g.activeSpec = null
+    g.onBossNode = true
+    g.activeBossKind = null
+    g.bossTransmission = null
+    g.bossTransmissionTimer = 0
+    const baseHp = 40 + node.tier * 2
+    const arena = buildDuoBossArena(g.w, g.h, blockTop(g), node.duoBossKind, baseHp)
+    g.bossSys.clear()
+    g.bossDefeated = false
+    g.boomQueue = []
+    resetMiniboss(g)
+    g.blocks = arena.blocks
+    g.blocksInitial = Math.max(1, arena.blocks.length)
+    g.bossSys.spawn(arena.boss1, arena.boss2)
+    launchNodeBattle(g, arena.title)
+    return
+  }
+
   if (node.isBoss) {
     g.activeSpec = null
     g.onBossNode = true

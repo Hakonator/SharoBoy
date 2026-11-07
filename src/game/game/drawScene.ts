@@ -56,7 +56,10 @@ export function draw(g: Game) {
   drawMinibosses(ctx, g.blocks, g.time)
   drawMouthBubbles(ctx, g.mouthBubbles)
   drawMinibossBar(ctx, g.minibosses, g.blocks)
-  drawBoss(ctx, g.bossSys.boss, g.balls, g.blocks)
+  drawBoss(ctx, g.bossSys.boss, g.balls, g.blocks, g.bossSys.boss2, {
+    w: g.w,
+    defeatedPartner: g.bossSys.lastDefeatedPartner,
+  })
   const stuckBall = g.balls.find((ball) => ball.stuck)
   const sniperOn = isKineticSniperActive(g)
   if (stuckBall && (g.isAimGuideActive() || sniperOn)) {

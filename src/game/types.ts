@@ -337,6 +337,8 @@ export interface Block {
   debugLabel?: string
   /** Блок уничтожен ударом, но ждёт конца анимации вращения. */
   spinDeathT?: number
+  /** ID босса-владельца (для привязки турбин/клешней/сегментов в дуо-боях, T-082). */
+  ownerBossId?: number
   /** Заморожен морозным мячом: колется с одного удара, рисуется льдом. */
   frozen?: boolean
   minionOrbit?: { ang: number; rad: number; dir: number; speed: number }
@@ -540,7 +542,22 @@ export interface BossState {
   krakenPulseTimer?: number
   /** Угол вращения аккреционного диска ядра сингулярности. */
   krakenRiftAngle?: number
+  /** ID босса в паре дуо-сражения (1 или 2, T-082). */
+  ownerBossId?: number
+  /** Название для полоски здоровья в дуо-режиме (T-082). */
+  duoName?: string
+  /** Акцентный цвет полоски здоровья (T-082). */
+  duoColor?: string
+  /** Смещение базовой координаты X при патруле (T-082). */
+  duoOffset?: number
+  /** Флаг дуо-босса (T-082). */
+  isDuoBoss?: boolean
+  /** Тип дуо-босса (T-082). */
+  duoBossKind?: DuoBossKind
 }
+
+/** Составы парных боссов в квест-ветках кампании (T-082). */
+export type DuoBossKind = "cryo_tandem" | "reef_hunters" | "electric_council"
 
 /** Временная воронка босса «Повелитель Времени». */
 export interface ChronoRift {

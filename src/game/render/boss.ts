@@ -1676,9 +1676,7 @@ function drawKrakenPhase2(ctx: Ctx, bo: BossState, blocks: Block[]) {
   }
 }
 
-export function drawBoss(ctx: Ctx, boss: BossState | null, balls: Ball[], blocks: Block[]) {
-  const bo = boss
-  if (!bo) return
+export function drawBossEntity(ctx: Ctx, bo: BossState, balls: Ball[], blocks: Block[]) {
   if (bo.isJellyfish) {
     drawJellyfishBoss(ctx, bo, balls, blocks)
     return
@@ -1876,5 +1874,149 @@ export function drawBoss(ctx: Ctx, boss: BossState | null, balls: Ball[], blocks
         ctx.restore()
       }
     }
+  }
+}
+
+/** Раздельные полоски здоровья для обоих противников в дуо-режиме (T-082). */
+export function drawDuoBossHealthBars(
+  ctx: Ctx,
+  boss1: BossState | null,
+  boss2: BossState | null,
+  w = 800,
+  defeatedPartner?: { name: string; maxHp: number; color: string } | null
+) {
+  const barWidth = Math.min(210, Math.max(120, Math.round(w * 0.34)))
+  const barHeight = 12
+  const topY = 16
+
+  // Боец 1 (левая колонка)
+  let c1Name = "БОСС 1"
+  let c1Hp = 0
+  let c1MaxHp = 100
+  let c1Color = "#38bdf8"
+  let c1Enraged = false
+
+  // Боец 2 (правая колонка)
+  let c2Name = "БОСС 2"
+  let c2Hp = 0
+  let c2MaxHp = 100
+  let c2Color = "#c084fc"
+  let c2Enraged = false
+
+  if (boss1 && boss2) {
+    c1Name = boss1.duoName ?? "БОСС 1"
+    c1Hp = Math.max(0, boss1.hp)
+    c1MaxHp = boss1.maxHp
+    c1Color = boss1.duoColor ?? "#38bdf8"
+    c1Enraged = Boolean(boss1.lastStand)
+
+    c2Name = boss2.duoName ?? "БОСС 2"
+    c2Hp = Math.max(0, boss2.hp)
+    c2MaxHp = boss2.maxHp
+    c2Color = boss2.duoColor ?? "#c084fc"
+    c2Enraged = Boolean(boss2.lastStand)
+  } else if (boss1) {
+    c1Enraged = Boolean(boss1.lastStand)
+    if (boss1.ownerBossId === 2 && defeatedPartner) {
+      c1Name = defeatedPartner.name
+      c1Hp = 0
+      c1MaxHp = defeatedPartner.maxHp
+      c1Color = defeatedPartner.color
+
+      c2Name = boss1.duoName ?? "БОСС 2"
+      c2Hp = Math.max(0, boss1.hp)
+      c2MaxHp = boss1.maxHp
+      c2Color = boss1.duoColor ?? "#c084fc"
+      c2Enraged = Boolean(boss1.lastStand)
+    } else {
+      c1Name = boss1.duoName ?? "БОСС 1"
+      c1Hp = Math.max(0, boss1.hp)
+      c1MaxHp = boss1.maxHp
+      c1Color = boss1.duoColor ?? "#38bdf8"
+
+      if (defeatedPartner) {
+        c2Name = defeatedPartner.name
+        c2Hp = 0
+        c2MaxHp = defeatedPartner.maxHp
+        c2Color = defeatedPartner.color
+      }
+    }
+  }
+
+  const drawBar = (
+    name: string,
+    hp: number,
+    maxHp: number,
+    color: string,
+    enraged: boolean,
+    x: number,
+    alignRight: boolean
+  ) => {
+    ctx.save()
+    const frac = clamp(hp / Math.max(1, maxHp), 0, 1)
+
+    ctx.font = "bold 11px sans-serif"
+    ctx.textAlign = alignRight ? "right" : "left"
+    ctx.fillStyle = color
+    const labelX = alignRight ? x + barWidth : x
+    ctx.fillText(name, labelX, topY)
+
+    ctx.font = "10px sans-serif"
+    ctx.fillStyle = hp > 0 ? "rgba(255, 255, 255, 0.85)" : "#ff477e"
+    const statusText =
+      hp > 0 ? `${Math.ceil(hp)}/${maxHp}${enraged ? " ⚡ЯРОСТЬ!" : ""}` : "💀 ПОВЕРЖЕН"
+    const statusX = alignRight ? x : x + barWidth
+    ctx.textAlign = alignRight ? "left" : "right"
+    ctx.fillText(statusText, statusX, topY)
+
+    const by = topY + 4
+    ctx.fillStyle = "rgba(4, 18, 26, 0.85)"
+    ctx.fillRect(x, by, barWidth, barHeight)
+
+    if (frac > 0) {
+      ctx.fillStyle = color
+      ctx.fillRect(x + 1, by + 1, (barWidth - 2) * frac, barHeight - 2)
+    }
+
+    ctx.strokeStyle = enraged ? "#ff2a6d" : "rgba(255, 255, 255, 0.25)"
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(x, by, barWidth, barHeight)
+    ctx.restore()
+  }
+
+  drawBar(c1Name, c1Hp, c1MaxHp, c1Color, c1Enraged, 16, false)
+  drawBar(c2Name, c2Hp, c2MaxHp, c2Color, c2Enraged, w - barWidth - 16, true)
+
+  ctx.save()
+  ctx.font = "bold 11px sans-serif"
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)"
+  ctx.textAlign = "center"
+  ctx.fillText("⚔️ ДУО-БИТВА", w / 2, topY + 11)
+  ctx.restore()
+}
+
+export function drawBoss(
+  ctx: Ctx,
+  boss: BossState | null,
+  balls: Ball[],
+  blocks: Block[],
+  boss2?: BossState | null,
+  opts?: {
+    w?: number
+    defeatedPartner?: { name: string; maxHp: number; color: string } | null
+  }
+) {
+  if (boss) {
+    drawBossEntity(ctx, boss, balls, blocks)
+  }
+  if (boss2) {
+    drawBossEntity(ctx, boss2, balls, blocks)
+  }
+
+  const isDuo = Boolean(
+    boss?.isDuoBoss || boss2?.isDuoBoss || boss?.duoName || boss2?.duoName || opts?.defeatedPartner
+  )
+  if (isDuo && (boss || boss2 || opts?.defeatedPartner)) {
+    drawDuoBossHealthBars(ctx, boss, boss2 ?? null, opts?.w ?? 800, opts?.defeatedPartner)
   }
 }

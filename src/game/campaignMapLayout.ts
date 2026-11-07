@@ -1,5 +1,6 @@
 import { clamp, mulberry32 } from "./utils"
 import type { CampaignEdge, CampaignMap, CampaignNode } from "./campaignMap"
+import type { DuoBossKind } from "./types"
 import {
   type CampaignChallenge,
   createCampaignChallenge,
@@ -206,21 +207,36 @@ export function generateCampaignMap(seedIn: number, tiers = MAP_TIERS): Campaign
         let isCache = false
         let isQuest = false
         let isAltar = false
+        let isDuoBoss = false
+        let duoBossKind: DuoBossKind | undefined
         let challenge: CampaignChallenge | undefined
         let name = ""
 
-        if (roll < 0.35 || t < 3) {
+        if (roll < 0.3 || t < 3) {
           // Схрон / Тайник: 28x28 малый узел (на ранних ярусах всегда схрон)
           isCache = true
           challenge = createCacheChallenge(seed + pocketId * 7919, t)
           name = CACHE_NAMES[Math.floor(rng() * CACHE_NAMES.length)]
-        } else if (roll < 0.65) {
+        } else if (roll < 0.55) {
           // Квест-ответвление: 32x32 малый узел с особыми условиями боя (с яруса 3)
           isQuest = true
           isChallenge = true
           challenge = createQuestChallenge(seed + pocketId * 7919, t)
           name = QUEST_NAMES[Math.floor(rng() * QUEST_NAMES.length)]
-        } else if (roll < 0.85) {
+        } else if (t >= 4 && roll < 0.75) {
+          // Кульминационный Дуо-Босс квест-ветки (T-082)
+          isDuoBoss = true
+          if (t < 9) {
+            duoBossKind = "cryo_tandem"
+            name = "ДУО-БОСС: КРИО-ТАНДЕМ"
+          } else if (t < 19) {
+            duoBossKind = "reef_hunters"
+            name = "ДУО-БОСС: ОХОТНИКИ РИФОВ"
+          } else {
+            duoBossKind = "electric_council"
+            name = "ДУО-БОСС: КОНСИЛИУМ"
+          }
+        } else if (roll < 0.88) {
           // Древний Алтарь: 36x36 малый узел жертвоприношения
           isAltar = true
           isEvent = true
@@ -248,6 +264,8 @@ export function generateCampaignMap(seedIn: number, tiers = MAP_TIERS): Campaign
           isCache,
           isQuest,
           isAltar,
+          isDuoBoss,
+          duoBossKind,
           challenge,
           name,
         })

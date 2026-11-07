@@ -16,6 +16,7 @@ import {
   IconCache,
   IconQuest,
   IconAltar,
+  IconDuoBoss,
 } from "../icons"
 import type { HudData } from "../../game/types"
 import { CAMPAIGN_MODIFIERS_MAP } from "../../game/campaignModifiers"
@@ -670,12 +671,14 @@ export function MapScreen({
               const isCache = Boolean(n.isCache)
               const isQuest = Boolean(n.isQuest)
               const isAltar = Boolean(n.isAltar)
+              const isDuoBoss = Boolean(n.isDuoBoss)
 
               // Визуальная иерархия размеров узлов:
               // - Босс: 64x64 px (h-16 w-16)
               // - Схрон/тайник: 28x28 px (h-7 w-7)
               // - Квест-ответвление: 32x32 px (h-8 w-8)
               // - Древний алтарь: 36x36 px (h-9 w-9)
+              // - Дуо-босс квеста: 48x48 px (h-12 w-12)
               // - Магистральные боевые / обычные узлы: 48x48 px (h-12 w-12)
               const size = isBoss
                 ? "h-16 w-16 sm:h-16 sm:w-16"
@@ -705,6 +708,12 @@ export function MapScreen({
                   : clickable
                     ? "border-2 border-coral bg-coral text-abyss shadow-[0_0_24px_rgba(255,106,92,0.9)]"
                     : "border-2 border-coral/70 bg-deep/90 text-coral/80 shadow-[0_0_16px_rgba(255,106,92,0.6)]"
+              } else if (isDuoBoss) {
+                tint = isCurrent
+                  ? "border-2 border-purple-400 bg-purple-500 text-abyss shadow-[0_0_24px_rgba(192,132,252,0.95)]"
+                  : clickable
+                    ? "border-2 border-purple-400 bg-purple-950/90 text-purple-300 shadow-[0_0_18px_rgba(192,132,252,0.85)] animate-pulse"
+                    : "border border-purple-400/50 bg-purple-950/60 text-purple-300/70"
               } else if (isCache) {
                 tint = isCurrent
                   ? "border-2 border-emerald-400 bg-emerald-400 text-abyss shadow-[0_0_18px_rgba(52,211,153,0.95)]"
@@ -765,21 +774,23 @@ export function MapScreen({
                   data-node-type={
                     isBoss
                       ? "boss"
-                      : isCache
-                        ? "cache"
-                        : isQuest
-                          ? "quest"
-                          : isAltar
-                            ? "altar"
-                            : n.isShop
-                              ? "shop"
-                              : n.isChallenge
-                                ? "challenge"
-                                : n.isTerminal
-                                  ? "terminal"
-                                  : n.isEvent
-                                    ? "event"
-                                    : "combat"
+                      : isDuoBoss
+                        ? "duo_boss"
+                        : isCache
+                          ? "cache"
+                          : isQuest
+                            ? "quest"
+                            : isAltar
+                              ? "altar"
+                              : n.isShop
+                                ? "shop"
+                                : n.isChallenge
+                                  ? "challenge"
+                                  : n.isTerminal
+                                    ? "terminal"
+                                    : n.isEvent
+                                      ? "event"
+                                      : "combat"
                   }
                   disabled={!clickable || travelTargetId !== null}
                   onClick={() => clickable && travelTargetId === null && handleNodeClick(n.id)}
@@ -795,6 +806,8 @@ export function MapScreen({
                 >
                   {isBoss ? (
                     <IconBoss kind={n.bossKind} className="h-8 w-8 sm:h-9 sm:w-9" />
+                  ) : isDuoBoss ? (
+                    <IconDuoBoss className="h-6 w-6 sm:h-7 sm:w-7 text-purple-200" />
                   ) : isCache ? (
                     <IconCache className="h-4 w-4" />
                   ) : isQuest ? (
@@ -850,21 +863,23 @@ export function MapScreen({
                             ? "text-gold"
                             : isBacktrack
                               ? "text-emerald-200"
-                              : isCache
-                                ? "text-emerald-300"
-                                : isQuest
-                                  ? "text-amber-300"
-                                  : isAltar
-                                    ? "text-purple-300"
-                                    : n.isShop
-                                      ? "text-gold"
-                                      : n.isChallenge
-                                        ? "text-[#ff477e]"
-                                        : n.isEvent
-                                          ? "text-amber-300"
-                                          : isCurrent
-                                            ? "text-cyan-neon"
-                                            : "text-foam"
+                              : isDuoBoss
+                                ? "text-purple-300 font-bold"
+                                : isCache
+                                  ? "text-emerald-300"
+                                  : isQuest
+                                    ? "text-amber-300"
+                                    : isAltar
+                                      ? "text-purple-300"
+                                      : n.isShop
+                                        ? "text-gold"
+                                        : n.isChallenge
+                                          ? "text-[#ff477e]"
+                                          : n.isEvent
+                                            ? "text-amber-300"
+                                            : isCurrent
+                                              ? "text-cyan-neon"
+                                              : "text-foam"
                         }`}
                       >
                         {isCache

@@ -328,8 +328,34 @@ export function onLevelCleared(g: Game) {
         return
       }
 
-      // Промежуточный босс Акта повержен: награда несгораемыми мета-кристаллами
+      // Промежуточный босс Акта или дуо-босс квест-ветки повержен
       const currentNode = g.campaign ? nodeById(g.campaign, g.campaignPlayerId) : undefined
+      if (currentNode?.isDuoBoss) {
+        const veinMult = 1 + 0.25 * (g.upgrades.crystalVein ?? 0)
+        addMetaCrystals(g, 40)
+        g.addCrystals(Math.round(50 * veinMult))
+        awardCampaignModule(g, undefined, "ДУО-БОСС")
+        if (g.shield < 3) {
+          g.shield++
+        }
+        g.fx.popups.push({
+          x: g.w / 2,
+          y: g.h * 0.45,
+          text: "ДУО-БОСС ПОВЕРЖЕН! +40 💠",
+          color: "#c084fc",
+          t: 0,
+          size: 24,
+        })
+        g.sfx.win()
+        showIntermediateScore(g, () => enterMapView(g), {
+          title: "ДУО-БОСС ПОВЕРЖЕН!",
+          metaCrystals: 40,
+          eventDescription:
+            "Парный титан сокрушен! Командный протокол синхронизации противников распался на искрящиеся обломки. В центральном отсеке обнаружен ценный боевой модуль челнока.",
+        })
+        return
+      }
+
       const actNumber = currentNode && currentNode.tier < 15 ? 1 : 2
       const actReward = actNumber === 1 ? 25 : 50
       addMetaCrystals(g, actReward)

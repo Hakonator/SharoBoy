@@ -15,7 +15,7 @@
  *
  * Чистая логика без обращений к движку — взаимодействие через BossHost.
  */
-import type { Block, BossState } from "./types"
+import type { Block, BossState, DuoBossKind } from "./types"
 import type { BossHost } from "./boss"
 import { clamp } from "./utils"
 
@@ -65,10 +65,22 @@ export function buildCryoDrone(
   w: number,
   h: number,
   hp = 60,
-  opts?: { bombEvery?: number; angryAt?: number; lastStandAt?: number }
+  opts?: {
+    bombEvery?: number
+    angryAt?: number
+    lastStandAt?: number
+    ownerBossId?: number
+    bodyX?: number
+    bodyY?: number
+    duoOffset?: number
+    duoName?: string
+    duoColor?: string
+    isDuoBoss?: boolean
+    duoBossKind?: DuoBossKind
+  }
 ): { boss: BossState; blocks: Block[] } {
-  const bodyX = w / 2
-  const bodyY = h * 0.24
+  const bodyX = opts?.bodyX ?? w / 2
+  const bodyY = opts?.bodyY ?? h * 0.24
   const bo: BossState = {
     x: bodyX,
     y: bodyY,
@@ -87,6 +99,12 @@ export function buildCryoDrone(
     bombEvery: opts?.bombEvery ?? 0,
     angryAt: opts?.angryAt ?? 0.5,
     lastStandAt: opts?.lastStandAt,
+    ownerBossId: opts?.ownerBossId,
+    duoOffset: opts?.duoOffset,
+    duoName: opts?.duoName,
+    duoColor: opts?.duoColor,
+    isDuoBoss: opts?.isDuoBoss,
+    duoBossKind: opts?.duoBossKind,
   }
 
   const blocks: Block[] = []
@@ -115,6 +133,7 @@ export function buildCryoDrone(
         isCryoPart: true,
         cryoSide: side,
         cryoSeg: seg,
+        ownerBossId: opts?.ownerBossId,
       })
     }
   }
@@ -131,6 +150,12 @@ export function updateCryoTurbines(bo: BossState, blocks: Block[]) {
   const swing = Math.sin(bo.t * 1.9) * 0.16
   for (const b of blocks) {
     if (!b.isCryoPart || b.dead) continue
+    if (
+      bo.ownerBossId !== undefined &&
+      b.ownerBossId !== undefined &&
+      b.ownerBossId !== bo.ownerBossId
+    )
+      continue
     const sign = b.cryoSide === "left" ? -1 : 1
     const seg = b.cryoSeg ?? 0
     const armX = bo.x + sign * (bo.r * 0.8 + seg * 46)
@@ -150,10 +175,16 @@ export function updateCryoTurbines(bo: BossState, blocks: Block[]) {
  * арене стоят ВСЕ его звенья. Снос любого звена (крепления или тарелки) снимает
  * защиту с этого борта — симметрично для left/right.
  */
-export function cryoTurbinesAlive(blocks: Block[]): number {
+export function cryoTurbinesAlive(blocks: Block[], ownerBossId?: number): number {
   let sides = 0
   for (const side of ["left", "right"] as const) {
-    const alive = blocks.filter((b) => b.isCryoPart && b.cryoSide === side && !b.dead).length
+    const alive = blocks.filter(
+      (b) =>
+        b.isCryoPart &&
+        b.cryoSide === side &&
+        !b.dead &&
+        (ownerBossId === undefined || b.ownerBossId === undefined || b.ownerBossId === ownerBossId)
+    ).length
     if (alive >= CRYO_TURBINE_SEGS) sides++
   }
   return sides
@@ -266,8 +297,12 @@ function stepIceCapsules(g: BossHost, dt: number) {
  * однако блокировали шар и держали зачистку: с уходом босса их никто больше не
  * обновлял. Турбины/корпус (`isCryoPart`) снимает общая цепочка взрывов.
  */
-export function clearCryo(blocks: Block[]) {
-  for (const b of blocks) if (b.isIceColumn || b.isIceCapsule) b.dead = true
+export function clearCryo(blocks: Block[], ownerBossId?: number) {
+  for (const b of blocks) {
+    if (ownerBossId !== undefined && b.ownerBossId !== undefined && b.ownerBossId !== ownerBossId)
+      continue
+    if (b.isIceColumn || b.isIceCapsule || b.isCryoPart) b.dead = true
+  }
 }
 
 /**

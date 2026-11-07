@@ -95,7 +95,9 @@ describe("generateCampaignMap", () => {
       expect(pockets.length).toBeGreaterThan(0)
       for (const p of pockets) {
         expect(
-          SIDE_POCKET_NAMES.includes(p.name) ||
+          p.isDuoBoss ||
+            p.name.startsWith("ДУО-БОСС") ||
+            SIDE_POCKET_NAMES.includes(p.name) ||
             CHALLENGE_NAMES.includes(p.name) ||
             SHOP_NAMES.includes(p.name) ||
             EVENT_NAMES.includes(p.name)

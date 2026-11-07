@@ -5,7 +5,7 @@ import { generateMotifSpec } from "../levelMotifs"
 import { gridBlocks, buildBossArena } from "../levelPatterns"
 import { LEVELS } from "../levels"
 import { clamp, rand, mulberry32, daySeed } from "../utils"
-import type { Ball, Block, BossState } from "../types"
+import type { Ball, Block, BossState, DuoBossKind } from "../types"
 import { fixedVariant, type BossVariant, type BossVariantKind } from "../bossVariants"
 import { JELLY_SEG_RADII, JELLY_SEG_COUNT, JELLY_TENTACLES, JELLY_BOLT_EVERY } from "../bossJelly"
 import { updateJellyTentacles } from "../bossJelly"
@@ -438,13 +438,25 @@ export function buildOctopusBoss(
  * только после них); позиции сегментов каждый кадр считает bossJelly.
  */
 export function buildJellyfishBoss(
-  g: Game,
+  g: { w: number; h: number; blocks: Block[]; blockTop?: number },
   hp = 50,
-  opts?: { tentacles?: number; angryAt?: number; lastStandAt?: number }
+  opts?: {
+    tentacles?: number
+    angryAt?: number
+    lastStandAt?: number
+    ownerBossId?: number
+    bodyX?: number
+    bodyY?: number
+    duoOffset?: number
+    duoName?: string
+    duoColor?: string
+    isDuoBoss?: boolean
+    duoBossKind?: DuoBossKind
+  }
 ): BossState {
   const tentacleCount = opts?.tentacles ?? JELLY_TENTACLES
-  const bodyX = g.w / 2
-  const bodyY = g.h * 0.24
+  const bodyX = opts?.bodyX ?? g.w / 2
+  const bodyY = opts?.bodyY ?? g.h * 0.24
   const bo: BossState = {
     x: bodyX,
     y: bodyY,
@@ -465,6 +477,12 @@ export function buildJellyfishBoss(
     bombEvery: 0, // вместо бомб — молнии из отростков
     angryAt: opts?.angryAt,
     lastStandAt: opts?.lastStandAt,
+    ownerBossId: opts?.ownerBossId,
+    duoOffset: opts?.duoOffset,
+    duoName: opts?.duoName,
+    duoColor: opts?.duoColor,
+    isDuoBoss: opts?.isDuoBoss,
+    duoBossKind: opts?.duoBossKind,
   }
   for (let i = 0; i < tentacleCount; i++) {
     for (let seg = 0; seg < JELLY_SEG_COUNT; seg++) {
@@ -491,11 +509,12 @@ export function buildJellyfishBoss(
         isTentacle: true,
         tentacleId: i,
         tentacleSeg: seg,
+        ownerBossId: opts?.ownerBossId,
       } as Block & { isTentacle: true; tentacleId: number; tentacleSeg: number })
     }
   }
   // стартовая раскладка отростков (дальше их ведёт stepJellyfish)
-  updateJellyTentacles(g, bo, g.blocks)
+  updateJellyTentacles({ w: g.w, h: g.h }, bo, g.blocks)
   return bo
 }
 

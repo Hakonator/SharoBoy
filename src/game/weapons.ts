@@ -16,6 +16,7 @@ export interface WeaponsWorld {
   readonly paddle: PaddleState
   readonly blocks: Block[]
   readonly boss: BossState | null
+  readonly bosses?: readonly BossState[]
   projectiles: Projectile[]
   rocketUntil: number
   weaponCd: number
@@ -30,7 +31,7 @@ export interface WeaponsWorld {
   fx: Effects
   sfx: SFX
   damageBlock(b: Block, dmg: number): void
-  damageBoss(dmg: number, fromWeapon: boolean): void
+  damageBoss(dmg: number, fromWeapon: boolean, target?: BossState): void
   haptic?(pattern: HapticPattern): void
 }
 
@@ -149,16 +150,26 @@ export class WeaponsSystem {
       if (best.sp?.prism) {
         this.refractPrism(best)
       }
-      if (!g.boss && (g.blocks.length === 0 || g.blocks.every((b) => b.dead))) {
+      if (
+        !g.boss &&
+        (!g.bosses || g.bosses.length === 0) &&
+        (g.blocks.length === 0 || g.blocks.every((b) => b.dead))
+      ) {
         this.stop()
       }
       return
     }
-    if (g.boss && Math.abs(g.boss.x - px) < g.boss.r && g.boss.y + g.boss.r < pylonY) {
-      g.damageBoss(2, true)
-      g.fx.burst(px, g.boss.y + g.boss.r, "#7cf5ff", 8, 180)
-      if (!g.boss) {
-        this.stop()
+    const bosses = (g.bosses && g.bosses.length > 0 ? g.bosses : g.boss ? [g.boss] : []).filter(
+      (b) => b && b.hp > 0
+    )
+    for (const b of bosses) {
+      if (Math.abs(b.x - px) < b.r && b.y + b.r < pylonY) {
+        g.damageBoss(2, true, b)
+        g.fx.burst(px, b.y + b.r, "#7cf5ff", 8, 180)
+        if (!g.boss && (!g.bosses || g.bosses.length === 0)) {
+          this.stop()
+        }
+        break
       }
     }
   }
@@ -242,8 +253,19 @@ export class WeaponsSystem {
       if (b.isMiniboss) continue
       if (Math.hypot(b.x - x, b.y - y) < R + Math.max(b.rx, b.ry)) g.damageBlock(b, 3)
     }
-    if (g.boss && Math.hypot(g.boss.x - x, g.boss.y - y) < R + g.boss.r) g.damageBoss(3, true)
-    if (!g.boss && (g.blocks.length === 0 || g.blocks.every((b) => b.dead))) {
+    const bosses = (g.bosses && g.bosses.length > 0 ? g.bosses : g.boss ? [g.boss] : []).filter(
+      (b) => b && b.hp > 0
+    )
+    for (const b of bosses) {
+      if (Math.hypot(b.x - x, b.y - y) < R + b.r) {
+        g.damageBoss(3, true, b)
+      }
+    }
+    if (
+      !g.boss &&
+      (!g.bosses || g.bosses.length === 0) &&
+      (g.blocks.length === 0 || g.blocks.every((b) => b.dead))
+    ) {
       this.stop()
     }
   }

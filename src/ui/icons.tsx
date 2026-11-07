@@ -630,6 +630,43 @@ export function IconAltar({ className = "h-4 w-4" }: { className?: string }) {
   )
 }
 
+/** Парный/групповой босс (T-082): двойной герб титанов со скрещёнными молниями */
+export function IconDuoBoss({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden>
+      <circle
+        cx="8"
+        cy="9"
+        r="4.5"
+        stroke="#c084fc"
+        strokeWidth="1.6"
+        fill="rgba(192,132,252,0.2)"
+      />
+      <circle
+        cx="16"
+        cy="9"
+        r="4.5"
+        stroke="#38bdf8"
+        strokeWidth="1.6"
+        fill="rgba(56,189,248,0.2)"
+      />
+      <path
+        d="M4 19c0-2.5 2-4 4-4s4 1.5 4 4"
+        stroke="#c084fc"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 19c0-2.5 2-4 4-4s4 1.5 4 4"
+        stroke="#38bdf8"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path d="M10 6l4 8M14 6l-4 8" stroke="#fcd34d" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export function IconChevron() {
   return (
     <svg

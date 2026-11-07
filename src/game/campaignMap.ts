@@ -11,6 +11,7 @@
 import type { MinibossKind } from "./minibosses"
 import type { CampaignChallenge } from "./campaignChallenges"
 import type { BossVariantKind } from "./bossVariants"
+import type { DuoBossKind } from "./types"
 
 export {
   MAP_TIERS,
@@ -73,6 +74,10 @@ export interface CampaignNode {
   isQuest?: boolean
   /** Древний алтарь жертвоприношений станции: получение даров/реликвий (36x36). */
   isAltar?: boolean
+  /** Парный/групповой босс ответвления (T-082). */
+  isDuoBoss?: boolean
+  /** Вид дуо-босса: Крио-Тандем, Охотники рифов, Электрический консилиум (T-082). */
+  duoBossKind?: DuoBossKind
   /** Квестовое боевое условие для узла-испытания. */
   challenge?: CampaignChallenge
   /** Вид босса для узлов боссов Актов и Финала. */

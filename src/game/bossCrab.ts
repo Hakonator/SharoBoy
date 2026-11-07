@@ -12,7 +12,7 @@
  *    или между разведенными клешнями.
  * 4. Периодически бросает в ракетку самонаводящиеся бомбы-мины.
  */
-import type { Block, BossState } from "./types"
+import type { Block, BossState, DuoBossKind } from "./types"
 import type { BossHost } from "./boss"
 
 export const CRAB_CLAW_SEGS = 3
@@ -23,10 +23,22 @@ export function buildCrabBoss(
   w: number,
   h: number,
   hp = 60,
-  opts?: { bombEvery?: number; angryAt?: number; lastStandAt?: number }
+  opts?: {
+    bombEvery?: number
+    angryAt?: number
+    lastStandAt?: number
+    ownerBossId?: number
+    bodyX?: number
+    bodyY?: number
+    duoOffset?: number
+    duoName?: string
+    duoColor?: string
+    isDuoBoss?: boolean
+    duoBossKind?: DuoBossKind
+  }
 ): { boss: BossState; blocks: Block[] } {
-  const bodyX = w / 2
-  const bodyY = h * 0.24
+  const bodyX = opts?.bodyX ?? w / 2
+  const bodyY = opts?.bodyY ?? h * 0.24
   const bo: BossState = {
     x: bodyX,
     y: bodyY,
@@ -43,6 +55,12 @@ export function buildCrabBoss(
     bombEvery: opts?.bombEvery ?? 4.0,
     angryAt: opts?.angryAt ?? 0.5,
     lastStandAt: opts?.lastStandAt,
+    ownerBossId: opts?.ownerBossId,
+    duoOffset: opts?.duoOffset,
+    duoName: opts?.duoName,
+    duoColor: opts?.duoColor,
+    isDuoBoss: opts?.isDuoBoss,
+    duoBossKind: opts?.duoBossKind,
   }
 
   const blocks: Block[] = []
@@ -73,6 +91,7 @@ export function buildCrabBoss(
         isClaw: true,
         clawSide: side,
         clawSeg: seg,
+        ownerBossId: opts?.ownerBossId,
       })
     }
   }
@@ -89,6 +108,12 @@ export function updateCrabClaws(bo: BossState, blocks: Block[]) {
 
   for (const b of blocks) {
     if (!b.isClaw || b.dead) continue
+    if (
+      bo.ownerBossId !== undefined &&
+      b.ownerBossId !== undefined &&
+      b.ownerBossId !== bo.ownerBossId
+    )
+      continue
     const sideSign = b.clawSide === "left" ? -1 : 1
     const seg = b.clawSeg ?? 0
 

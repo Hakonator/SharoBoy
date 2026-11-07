@@ -85,6 +85,7 @@ export interface PhysicsWorld {
   readonly paddle: PaddleState
   readonly blocksInitial: number
   readonly boss: BossState | null
+  readonly bosses?: readonly BossState[]
   readonly input: PaddleInput
   balls: Ball[]
   blocks: Block[]
@@ -130,7 +131,7 @@ export interface PhysicsWorld {
   comboMasterLevel?: number
   relicCombo?: boolean
   resetBossCleanHits?(): void
-  damageBoss(dmg: number, fromWeapon: boolean, isCrit?: boolean): void
+  damageBoss(dmg: number, fromWeapon: boolean, isCrit?: boolean, target?: BossState): void
   /** Урон в пул HP минибосса, по блоку которого пришёл удар (блоки существа
    *  неразрушаемы) — существ в уровне может быть несколько. */
   damageMiniboss(dmg: number, block: Block): void

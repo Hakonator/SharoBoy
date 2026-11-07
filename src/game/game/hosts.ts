@@ -362,6 +362,9 @@ export function makePhysicsHost(g: Game): PhysicsWorld {
     get boss() {
       return g.bossSys.boss
     },
+    get bosses() {
+      return g.bossSys.bosses
+    },
     input: g.input,
     get balls() {
       if (g.campaignRelics?.relicAnchor) {
@@ -487,8 +490,8 @@ export function makePhysicsHost(g: Game): PhysicsWorld {
     },
     addScore: (n, x, y, color, size) => addScore(g, n, x, y, color, size),
     dropPower: (x, y) => g.powersSys.dropPower(x, y),
-    damageBoss: (dmg, fromWeapon, isCrit) => {
-      g.bossSys.damage(dmg, fromWeapon, isCrit)
+    damageBoss: (dmg, fromWeapon, isCrit, target) => {
+      g.bossSys.damage(dmg, fromWeapon, isCrit, target)
       if (g.mode === "endless" && g.endlessXp) {
         gainEndlessXp(g, Math.max(1, Math.round(dmg)))
       }
@@ -740,6 +743,9 @@ export function makeWeaponsHost(g: Game): WeaponsWorld {
     get boss() {
       return g.bossSys.boss
     },
+    get bosses() {
+      return g.bossSys.bosses
+    },
     get projectiles() {
       return g.projectiles
     },
@@ -799,8 +805,8 @@ export function makeWeaponsHost(g: Game): WeaponsWorld {
     fx: g.fx,
     sfx: g.sfx,
     damageBlock: (b, dmg) => g.physics.damageBlock(b, dmg),
-    damageBoss: (dmg, fromWeapon) => {
-      g.bossSys.damage(dmg, fromWeapon)
+    damageBoss: (dmg, fromWeapon, target) => {
+      g.bossSys.damage(dmg, fromWeapon, false, target)
       if (g.mode === "endless" && g.endlessXp) {
         gainEndlessXp(g, Math.max(1, Math.round(dmg)))
       }

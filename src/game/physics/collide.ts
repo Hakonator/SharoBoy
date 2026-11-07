@@ -932,90 +932,98 @@ export function applyGravityWells(g: PhysicsWorld, ball: Ball, dt: number) {
 }
 /** Столкновение с боссом: круговое отражение + урон (огненное ядро бьёт сильнее). */
 export function collideBoss(g: PhysicsWorld, ball: Ball) {
-  const bo = g.boss
-  if (!bo || ball.stuck) return
-  const dx = ball.x - bo.x
-  const dy = ball.y - bo.y
-  const dist = Math.hypot(dx, dy)
-  const min = bo.r + ball.r
-  if (dist >= min) return
-  const nx = dx / (dist || 1)
-  const ny = dy / (dist || 1)
-  ball.x = bo.x + nx * (min + 1)
-  ball.y = bo.y + ny * (min + 1)
-  // отскок от босса закрывает текущий проход клинка (лимит не расходуется)
-  ball.pierceLeft = undefined
-  const dot = ball.vx * nx + ball.vy * ny
-  if (dot < 0) {
-    ball.vx -= 2 * dot * nx
-    ball.vy -= 2 * dot * ny
+  if (ball.stuck) return
+  const bosses = (g.bosses && g.bosses.length > 0 ? g.bosses : g.boss ? [g.boss] : []).filter(
+    (b) => b && b.hp > 0
+  )
+  if (bosses.length === 0) return
+
+  for (const bo of bosses) {
+    const dx = ball.x - bo.x
+    const dy = ball.y - bo.y
+    const dist = Math.hypot(dx, dy)
+    const min = bo.r + ball.r
+    if (dist >= min) continue
+
+    const nx = dx / (dist || 1)
+    const ny = dy / (dist || 1)
+    ball.x = bo.x + nx * (min + 1)
+    ball.y = bo.y + ny * (min + 1)
+    // отскок от босса закрывает текущий проход клинка (лимит не расходуется)
+    ball.pierceLeft = undefined
+    const dot = ball.vx * nx + ball.vy * ny
+    if (dot < 0) {
+      ball.vx -= 2 * dot * nx
+      ball.vy -= 2 * dot * ny
+    }
+    ball.squash = 1
+    ball.sinceHit = 0
+    // Механика критического урона ×3: 3 последовательных чистых попадания без касания ракетки
+    const cleanHits = (g.bossCleanHits ?? 0) + 1
+    const isCrit = cleanHits >= 3
+    if (g.bossCleanHits !== undefined) {
+      g.bossCleanHits = isCrit ? 0 : cleanHits
+    }
+    let dmg = g.debugBallDamage * (g.fireActive() ? FIREBALL_DAMAGE_MULT : 1)
+    if (ball.clutchHits && ball.clutchHits > 0) {
+      ball.clutchHits--
+      dmg *= 2
+      g.fx.burst(bo.x, bo.y, "#ffd700", 16, 240)
+    }
+    const isJuggernaut = Boolean(g.isJuggernautActive?.())
+    if (isJuggernaut) {
+      dmg *= 3
+      g.shake = Math.min(g.shake + 4.5, 9)
+      g.hitStop = Math.max(g.hitStop, 0.05)
+      g.fx.burst(bo.x, bo.y, "#c084fc", 18, 260)
+      g.fx.rings.push({
+        x: bo.x,
+        y: bo.y,
+        r: 12,
+        maxR: 90,
+        color: "rgba(192, 132, 252, 0.85)",
+        t: 0,
+      })
+    }
+    const isThermalShock = Boolean(g.isThermalShockActive?.())
+    if (isThermalShock) {
+      dmg *= 4
+      g.shake = Math.min(g.shake + 5, 10)
+      g.hitStop = Math.max(g.hitStop, 0.06)
+      g.fx.burst(bo.x, bo.y, "#06b6d4", 20, 280)
+      g.fx.rings.push({
+        x: bo.x,
+        y: bo.y,
+        r: 12,
+        maxR: 96,
+        color: "rgba(6, 182, 212, 0.9)",
+        t: 0,
+      })
+      g.fx.rings.push({
+        x: bo.x,
+        y: bo.y,
+        r: 6,
+        maxR: 70,
+        color: "rgba(255, 122, 54, 0.9)",
+        t: 0,
+      })
+    }
+    const isThermalLance = Boolean(g.isThermalLanceActive?.())
+    if (isThermalLance) {
+      dmg += 2
+      g.shake = Math.min(g.shake + 3, 8)
+      g.hitStop = Math.max(g.hitStop, 0.04)
+      g.fx.burst(bo.x, bo.y, "#ff5722", 16, 220)
+      g.fx.rings.push({
+        x: bo.x,
+        y: bo.y,
+        r: 8,
+        maxR: 80,
+        color: "rgba(255, 87, 34, 0.9)",
+        t: 0,
+      })
+    }
+    g.damageBoss(dmg, false, isCrit, bo)
+    break
   }
-  ball.squash = 1
-  ball.sinceHit = 0
-  // Механика критического урона ×3: 3 последовательных чистых попадания без касания ракетки
-  const cleanHits = (g.bossCleanHits ?? 0) + 1
-  const isCrit = cleanHits >= 3
-  if (g.bossCleanHits !== undefined) {
-    g.bossCleanHits = isCrit ? 0 : cleanHits
-  }
-  let dmg = g.debugBallDamage * (g.fireActive() ? FIREBALL_DAMAGE_MULT : 1)
-  if (ball.clutchHits && ball.clutchHits > 0) {
-    ball.clutchHits--
-    dmg *= 2
-    g.fx.burst(bo.x, bo.y, "#ffd700", 16, 240)
-  }
-  const isJuggernaut = Boolean(g.isJuggernautActive?.())
-  if (isJuggernaut) {
-    dmg *= 3
-    g.shake = Math.min(g.shake + 4.5, 9)
-    g.hitStop = Math.max(g.hitStop, 0.05)
-    g.fx.burst(bo.x, bo.y, "#c084fc", 18, 260)
-    g.fx.rings.push({
-      x: bo.x,
-      y: bo.y,
-      r: 12,
-      maxR: 90,
-      color: "rgba(192, 132, 252, 0.85)",
-      t: 0,
-    })
-  }
-  const isThermalShock = Boolean(g.isThermalShockActive?.())
-  if (isThermalShock) {
-    dmg *= 4
-    g.shake = Math.min(g.shake + 5, 10)
-    g.hitStop = Math.max(g.hitStop, 0.06)
-    g.fx.burst(bo.x, bo.y, "#06b6d4", 20, 280)
-    g.fx.rings.push({
-      x: bo.x,
-      y: bo.y,
-      r: 12,
-      maxR: 96,
-      color: "rgba(6, 182, 212, 0.9)",
-      t: 0,
-    })
-    g.fx.rings.push({
-      x: bo.x,
-      y: bo.y,
-      r: 6,
-      maxR: 70,
-      color: "rgba(255, 122, 54, 0.9)",
-      t: 0,
-    })
-  }
-  const isThermalLance = Boolean(g.isThermalLanceActive?.())
-  if (isThermalLance) {
-    dmg += 2
-    g.shake = Math.min(g.shake + 3, 8)
-    g.hitStop = Math.max(g.hitStop, 0.04)
-    g.fx.burst(bo.x, bo.y, "#ff5722", 16, 220)
-    g.fx.rings.push({
-      x: bo.x,
-      y: bo.y,
-      r: 8,
-      maxR: 80,
-      color: "rgba(255, 87, 34, 0.9)",
-      t: 0,
-    })
-  }
-  g.damageBoss(dmg, false, isCrit)
 }

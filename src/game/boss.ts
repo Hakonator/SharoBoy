@@ -60,7 +60,7 @@ export interface BossHost {
    * миноги). Обрабатывается штатным `BossSystem.kill()`, чтобы цепочка взрывов,
    * уборка арены и дроп бонусов остались едиными.
    */
-  killBoss(): void
+  killBoss(target?: BossState): void
   /** Мутатор «Ярость бездны»: босс бросает бомбы заметно чаще. */
   bossFuryActive?(): boolean
   /** Мутатор «Сухой закон»: штатный дроп бонусов из босса отключён. */
@@ -69,6 +69,9 @@ export interface BossHost {
 
 export class BossSystem {
   boss: BossState | null = null
+  boss2: BossState | null = null
+  /** Информация о павшем партнере для отображения поверженного статуса на полоске здоровья. */
+  lastDefeatedPartner?: { name: string; maxHp: number; color: string } | null = null
   /** Фазы текущего боя (углубляются на высоком ярусе/мутаторах, см. bossVariants). */
   phases: BossPhases = bossPhases(null)
   /** Кулдаун урона от оружия (лазер/ракеты), чтобы не сносить босса мгновенно. */
@@ -76,201 +79,172 @@ export class BossSystem {
 
   constructor(private readonly g: BossHost) {}
 
+  get bosses(): BossState[] {
+    return [this.boss, this.boss2].filter((b): b is BossState => Boolean(b && (!b.hp || b.hp > 0)))
+  }
+
   /** Фазы боя по варианту босса: вызывается при спавне арены. */
   setPhases(variant: Parameters<typeof bossPhases>[0]) {
     this.phases = bossPhases(variant)
   }
 
-  spawn(boss: BossState) {
+  spawn(boss: BossState, boss2: BossState | null = null) {
     this.boss = boss
+    this.boss2 = boss2
+    this.lastDefeatedPartner = null
   }
 
   clear() {
     this.boss = null
+    this.boss2 = null
+    this.lastDefeatedPartner = null
   }
 
   /** Патрулирование, разгон миньонов по орбите, периодический дроп бонусов. */
   step(dt: number) {
-    const bo = this.boss
-    if (!bo) return
-    bo.t += dt
-    bo.flash = Math.max(0, bo.flash - dt * 4)
-    // Порог агрессии: настраивается вариантом босса (angryAt), по умолчанию —
-    // осьминог и медуза «злятся» при половине здоровья, остальные — при 40%.
-    const angryAt = bo.angryAt ?? (bo.isOctopus || bo.isJellyfish ? 0.5 : 0.4)
-    const frac = bo.hp / Math.max(1, bo.maxHp)
-    const angry = frac < angryAt
-    /* Углублённые фазы (высокий ярус Акта, мутаторы): до «злой» фазы бой идёт
-       через промежуточную — поведение уже наполовину агрессивное, атаки чаще. */
-    const mid = this.phases.count > 1 && frac < this.phases.midAt && !angry
-    // rage 0 — спокойная фаза, 0.5 — промежуточная, 1 — «злая»
-    const rage = angry ? 1 : mid ? this.phases.midMix : 0
-    // Смена фазы — событие боя: у финальных боссов она звучит своим акцентом
-    // (Кракен — гул бездны, Хронос — тик-так), у остальных — общим «колоколом».
-    if (angry && !bo.angryPhase) {
-      bo.angryPhase = true
-      this.g.sfx.bossPhase(
-        bo.isChrono ? "chrono" : bo.isOctopus || bo.isJellyfish ? "kraken" : "king"
-      )
-      this.g.sfx.setBattleIntensity?.("angry")
-    }
-    /* «Последний рубеж»: одноразовое событие внутри «злой» фазы (порог ниже
-       любого angryAt). Бомбы летят чаще, на орбите появляется подкрепление,
-       играют баннер и кольца. Боссы без бомб и миньонов получают только
-       визуальный сигнал — баланс их боя не меняется. */
-    const lastStandAt = bo.lastStandAt ?? BOSS_LAST_STAND_AT
-    if (!bo.lastStand && frac < lastStandAt) {
-      bo.lastStand = true
-      this.startLastStand(bo)
-    }
-    const amp = clamp(this.g.w * 0.26, 120, 420)
-    /* Патруль по горизонтали: фаза накапливается интегрированием частоты, а сама
-       частота плавно стремится к целевой. Раньше позиция считалась как
-       sin(bo.t * freq) с частотой, зависящей от «злой» фазы, — при её смене
-       синус пересчитывался с новой частотой от того же времени, и босс
-       телепортировался. Теперь x непрерывен всегда. */
-    const calmFreq = bo.isJellyfish ? 0.45 : 0.6
-    const angryFreq = bo.isOctopus ? 1.5 : bo.isJellyfish ? 1 : 1.1
-    const targetFreq = calmFreq + (angryFreq - calmFreq) * rage
-    if (bo.swayFreq === undefined || bo.swayPhase === undefined) {
-      // первый шаг: согласуем фазу со старой формулой sin(bo.t * 0.6)
-      bo.swayFreq = 0.6
-      bo.swayPhase = 0.6 * bo.t
-    }
-    bo.swayFreq += (targetFreq - bo.swayFreq) * Math.min(1, dt * 2.5)
-    bo.swayPhase += bo.swayFreq * dt
-    bo.x = this.g.w / 2 + Math.sin(bo.swayPhase) * amp
-    if (bo.isJellyfish) {
-      // Медуза ведёт себя как настоящая: пульс купола (сжатие — рывок вверх,
-      // расширение — погружение), отростки следуют за куполом, молнии.
-      stepJellyfish(this.g, bo, angry, dt)
-    } else if (bo.isCrab) {
-      bo.y = bo.baseY + Math.sin(bo.t * 1.5) * 16
-      stepCrab(this.g, bo, angry, dt)
-    } else if (bo.isChrono) {
-      bo.y = bo.baseY + Math.sin(bo.t * 1.4) * 18
-      stepChrono(this.g, bo, angry, dt)
-    } else if (bo.isCryo) {
-      // Крио-дрон висит ровно, но в промежуточной фазе уже начинает «дышать»
-      bo.y = bo.baseY + Math.sin(bo.t * 1.5) * 18 * rage
-      stepCryoDrone(this.g, bo, angry, dt)
-    } else if (bo.isLamprey) {
-      // Минога скользит по периметру сама — общий патруль ей не нужен.
-      stepLamprey(this.g, bo, angry, dt)
-    } else if (bo.isKraken) {
-      bo.y = bo.baseY + Math.sin(bo.t * 1.4) * 20
-      stepKraken(this.g, bo, angry, dt)
-    } else {
-      bo.y = bo.baseY + Math.sin(bo.t * 1.7) * 22
-    }
-    for (const b of this.g.blocks) {
-      const m = b.minionOrbit
-      if (!m) continue
-      m.ang += m.dir * m.speed * dt * (1 + 0.6 * rage)
-      b.x = clamp(bo.x + Math.cos(m.ang) * m.rad, b.rx + 4, this.g.w - b.rx - 4)
-      b.y = clamp(bo.y + Math.sin(m.ang) * m.rad * 0.55, b.ry + 4, this.g.h * 0.8)
-    }
-    // Щупальца осьминога: сегменты начинаются от кольца здоровья босса и
-    // извиваются по длине, как змея. Каждый сегмент запаздывает по фазе,
-    // создавая волновое движение от базы к кончику.
-    const SEG_SPACING = 28
-    const SEG_COUNT = 4
-    const HEALTH_RING_R = 18 // радиус кольца здоровья (r+18 от центра босса)
-    const TENTACLE_LENGTH = SEG_COUNT * SEG_SPACING
-    const WAVE_AMP = 22 // амплитуда изгиба (растёт к кончику)
-    const WAVE_SPEED = 1.3 // скорость распространения волны
-    for (const b of this.g.blocks) {
-      const orb = b.tentacleOrbit
-      if (!orb) continue
-      orb.ang += orb.dir * orb.speed * dt * (1 + 0.6 * rage)
-      const segT = (orb.seg + 1) / SEG_COUNT // прогресс от 0.25 до 1
-      const along = segT * TENTACLE_LENGTH
-      // Волновое отклонение: каждый сегмент сдвинут по фазе, создавая эффект
-      // «волны», идущей от базы к кончику. Чем дальше сегмент, тем сильнее
-      // отклонение (извилистый хвост).
-      const phase = orb.seg * 0.9 // фазовый сдвиг по сегментам
-      const wave = Math.sin(bo.t * WAVE_SPEED + phase) * WAVE_AMP * segT
-      const dirX = Math.cos(orb.ang)
-      const dirY = Math.sin(orb.ang)
-      // Базовая точка — на кольце здоровья босса (внешняя окружность)
-      const baseR = bo.r + HEALTH_RING_R
-      const baseX = bo.x + dirX * baseR
-      const baseY = bo.y + dirY * baseR
-      // Положение сегмента: вдоль луча от базы + волновое отклонение
-      // (перпендикулярное направлению луча)
-      const perpX = -dirY
-      const perpY = dirX
-      b.x = clamp(baseX + dirX * along + perpX * wave, b.rx + 4, this.g.w - b.rx - 4)
-      b.y = clamp(baseY + dirY * along + perpY * wave, b.ry + 4, this.g.h * 0.8)
-    }
-    bo.dropTimer -= dt
-    if (bo.dropTimer <= 0) {
-      // В бою с углублёнными фазами бонусы падают чаще (общий интервал ниже).
-      bo.dropTimer = (angry ? 3.6 : 5) * (this.phases.count > 1 ? 0.8 : 1)
-      const types: PowerType[] = ["fast", "shrink", "fast", "shrink", "fast"]
-      if (!this.g.powersDisabled?.()) {
-        this.g.powers.push({
-          x: bo.x,
-          y: bo.y + bo.r + 10,
-          vy: 150,
-          type: types[Math.floor(Math.random() * types.length)],
-          t: 0,
-        })
+    const list = [this.boss, this.boss2].filter((b): b is BossState => Boolean(b && b.hp > 0))
+    if (list.length === 0) return
+
+    for (const bo of list) {
+      bo.t += dt
+      bo.flash = Math.max(0, bo.flash - dt * 4)
+      // Порог агрессии: настраивается вариантом босса (angryAt), по умолчанию —
+      // осьминог и медуза «злятся» при половине здоровья, остальные — при 40%.
+      const angryAt = bo.angryAt ?? (bo.isOctopus || bo.isJellyfish ? 0.5 : 0.4)
+      const frac = bo.hp / Math.max(1, bo.maxHp)
+      const angry = frac < angryAt || Boolean(bo.lastStand)
+      /* Углублённые фазы (высокий ярус Акта, мутаторы): до «злой» фазы бой идёт
+         через промежуточную — поведение уже наполовину агрессивное, атаки чаще. */
+      const mid = this.phases.count > 1 && frac < this.phases.midAt && !angry
+      // rage 0 — спокойная фаза, 0.5 — промежуточная, 1 — «злая»
+      const rage = angry ? 1 : mid ? this.phases.midMix : 0
+      // Смена фазы — событие боя: у финальных боссов она звучит своим акцентом
+      // (Кракен — гул бездны, Хронос — тик-так), у остальных — общим «колоколом».
+      if (angry && !bo.angryPhase) {
+        bo.angryPhase = true
+        this.g.sfx.bossPhase(
+          bo.isChrono ? "chrono" : bo.isOctopus || bo.isJellyfish ? "kraken" : "king"
+        )
+        this.g.sfx.setBattleIntensity?.("angry")
+      }
+      /* «Последний рубеж»: одноразовое событие внутри «злой» фазы (порог ниже
+         любого angryAt). Бомбы летят чаще, на орбите появляется подкрепление,
+         играют баннер и кольца. Боссы без бомб и миньонов получают только
+         визуальный сигнал — баланс их боя не меняется. */
+      const lastStandAt = bo.lastStandAt ?? BOSS_LAST_STAND_AT
+      if (!bo.lastStand && frac < lastStandAt) {
+        bo.lastStand = true
+        this.startLastStand(bo)
+      }
+      const amp =
+        bo.duoOffset !== undefined
+          ? clamp(this.g.w * 0.16, 60, 180)
+          : clamp(this.g.w * 0.26, 120, 420)
+      /* Патруль по горизонтали */
+      const calmFreq = bo.isJellyfish ? 0.45 : 0.6
+      const angryFreq = bo.isOctopus ? 1.5 : bo.isJellyfish ? 1 : 1.1
+      const targetFreq = calmFreq + (angryFreq - calmFreq) * rage
+      if (bo.swayFreq === undefined || bo.swayPhase === undefined) {
+        bo.swayFreq = 0.6
+        bo.swayPhase = 0.6 * bo.t
+      }
+      bo.swayFreq += (targetFreq - bo.swayFreq) * Math.min(1, dt * 2.5)
+      bo.swayPhase += bo.swayFreq * dt
+      const center = bo.duoOffset !== undefined ? this.g.w / 2 + bo.duoOffset : this.g.w / 2
+      bo.x = center + Math.sin(bo.swayPhase) * amp
+
+      if (bo.isJellyfish) {
+        stepJellyfish(this.g, bo, angry, dt)
+      } else if (bo.isCrab) {
+        bo.y = bo.baseY + Math.sin(bo.t * 1.5) * 16
+        stepCrab(this.g, bo, angry, dt)
+      } else if (bo.isChrono) {
+        bo.y = bo.baseY + Math.sin(bo.t * 1.4) * 18
+        stepChrono(this.g, bo, angry, dt)
+      } else if (bo.isCryo) {
+        bo.y = bo.baseY + Math.sin(bo.t * 1.5) * 18 * rage
+        stepCryoDrone(this.g, bo, angry, dt)
+      } else if (bo.isLamprey) {
+        stepLamprey(this.g, bo, angry, dt)
+      } else if (bo.isKraken) {
+        bo.y = bo.baseY + Math.sin(bo.t * 1.4) * 20
+        stepKraken(this.g, bo, angry, dt)
+      } else {
+        bo.y = bo.baseY + Math.sin(bo.t * 1.7) * 22
+      }
+
+      bo.dropTimer -= dt
+      if (bo.dropTimer <= 0) {
+        bo.dropTimer = (angry ? 3.6 : 5) * (this.phases.count > 1 ? 0.8 : 1)
+        const types: PowerType[] = ["fast", "shrink", "fast", "shrink", "fast"]
+        if (!this.g.powersDisabled?.()) {
+          this.g.powers.push({
+            x: bo.x,
+            y: bo.y + bo.r + 10,
+            vy: 150,
+            type: types[Math.floor(Math.random() * types.length)],
+            t: 0,
+          })
+        }
+      }
+
+      const bombEvery = bo.bombEvery ?? (bo.isOctopus ? 5.2 : 0)
+      if (bombEvery > 0) {
+        const furyMult = this.g.bossFuryActive?.() ? BOSS_FURY_BOMB_MULT : 1
+        const lastStandMult = bo.lastStand ? LAST_STAND_BOMB_MULT : 1
+        if (bo.bombTimer === undefined) {
+          bo.bombTimer = bombEvery * furyMult * lastStandMult - dt
+        } else {
+          bo.bombTimer -= dt
+          if (bo.lastStand && !bo.lastStandBombAccelerated) {
+            bo.lastStandBombAccelerated = true
+            bo.bombTimer *= LAST_STAND_BOMB_MULT
+          }
+        }
+        if (bo.bombTimer <= 0) {
+          const stage = angry ? bombEvery / 2 : mid ? bombEvery * 0.7 : bombEvery
+          bo.bombTimer = stage * furyMult * lastStandMult
+          const paddle = this.g.paddle
+          const dx = paddle.x - bo.x
+          const dy = paddle.y - bo.y
+          const dist = Math.sqrt(dx * dx + dy * dy) || 1
+          const speed = 200
+          this.g.blocks.push({
+            x: bo.x,
+            y: bo.y + bo.r + 5,
+            rx: 18,
+            ry: 18,
+            rot: 0,
+            circle: true,
+            hp: 1,
+            maxHp: 1,
+            tier: 1,
+            flash: 0,
+            seed: Math.random() * 1000,
+            dead: false,
+            x0: bo.x,
+            swayAmp: 0,
+            swayFreq: 0,
+            swayPh: 0,
+            bomb: true,
+            splits: false,
+            bombVx: (dx / dist) * speed,
+            bombVy: (dy / dist) * speed,
+            hitsPaddle: true,
+          } as Block & { bombVx: number; bombVy: number; hitsPaddle: true })
+        }
       }
     }
 
-    // Боссы со щупальцами/бомбами: периодически бросают бомбы в ракетку.
-    const bombEvery = bo.bombEvery ?? (bo.isOctopus ? 5.2 : 0)
-    if (bombEvery > 0) {
-      // Мутатор «Ярость бездны»: интервал заметно короче на всех стадиях боя.
-      const furyMult = this.g.bossFuryActive?.() ? BOSS_FURY_BOMB_MULT : 1
-      // Последний рубеж: ещё чаще, чем в агрессии (перемножается с мутатором).
-      const lastStandMult = bo.lastStand ? LAST_STAND_BOMB_MULT : 1
-      // Уже идущий таймер тоже ускоряется вместе с частотой: множитель рубежа
-      // применяется разово в момент включения, чтобы следующая бомба пришла
-      // раньше, а не только через полный цикл.
-      if (bo.bombTimer === undefined) {
-        bo.bombTimer = bombEvery * furyMult * lastStandMult - dt
-      } else {
-        bo.bombTimer -= dt
-        if (bo.lastStand && !bo.lastStandBombAccelerated) {
-          bo.lastStandBombAccelerated = true
-          bo.bombTimer *= LAST_STAND_BOMB_MULT
-        }
-      }
-      if (bo.bombTimer <= 0) {
-        // В агрессии бомбы летят вдвое чаще, в промежуточной — на 30% чаще.
-        const stage = angry ? bombEvery / 2 : mid ? bombEvery * 0.7 : bombEvery
-        bo.bombTimer = stage * furyMult * lastStandMult
-        // Создаём бомбу, летящую в направлении ракетки
-        const paddle = this.g.paddle
-        const dx = paddle.x - bo.x
-        const dy = paddle.y - bo.y
-        const dist = Math.sqrt(dx * dx + dy * dy) || 1
-        const speed = 200
-        this.g.blocks.push({
-          x: bo.x,
-          y: bo.y + bo.r + 5,
-          rx: 18,
-          ry: 18,
-          rot: 0,
-          circle: true,
-          hp: 1,
-          maxHp: 1,
-          tier: 1,
-          flash: 0,
-          seed: Math.random() * 1000,
-          dead: false,
-          x0: bo.x,
-          swayAmp: 0,
-          swayFreq: 0,
-          swayPh: 0,
-          bomb: true,
-          splits: false,
-          bombVx: (dx / dist) * speed,
-          bombVy: (dy / dist) * speed,
-          hitsPaddle: true,
-        } as Block & { bombVx: number; bombVy: number; hitsPaddle: true })
+    const mainBo = this.boss ?? this.boss2
+    if (mainBo) {
+      for (const b of this.g.blocks) {
+        const m = b.minionOrbit
+        if (!m) continue
+        const owner = b.ownerBossId === 2 ? (this.boss2 ?? mainBo) : (this.boss ?? mainBo)
+        m.ang += m.dir * m.speed * dt * (1 + 0.6 * (owner.angryPhase ? 1 : 0))
+        b.x = clamp(owner.x + Math.cos(m.ang) * m.rad, b.rx + 4, this.g.w - b.rx - 4)
+        b.y = clamp(owner.y + Math.sin(m.ang) * m.rad * 0.55, b.ry + 4, this.g.h * 0.8)
       }
     }
   }
@@ -333,9 +307,17 @@ export class BossSystem {
   }
 
   /** Урон боссу; fromWeapon — от лазера/ракет (с кулдауном), иначе от шара; isCrit — критический урон ×3. */
-  damage(dmg: number, fromWeapon: boolean, isCrit = false) {
-    const bo = this.boss
-    if (!bo) return
+  damage(dmg: number, fromWeapon: boolean, isCrit = false, target?: BossState) {
+    let bo = target
+    if (!bo || bo.hp <= 0) {
+      if (this.boss && this.boss.hp > 0) {
+        bo = this.boss
+      } else if (this.boss2 && this.boss2.hp > 0) {
+        bo = this.boss2
+      } else {
+        return
+      }
+    }
     if (fromWeapon && this.g.time < this.weaponHitCd) return
     this.weaponHitCd = this.g.time + 0.08
 
@@ -343,7 +325,14 @@ export class BossSystem {
     // щупальца/отростки (в каждом несколько сегментов; если все сегменты
     // щупальца уничтожены — щупальце считается мёртвым).
     if (bo.isOctopus || bo.isJellyfish || (bo.isKraken && bo.krakenPhase === 1)) {
-      const tentacles = this.g.blocks.filter((b) => b.isTentacle && !b.dead) as (Block & {
+      const tentacles = this.g.blocks.filter(
+        (b) =>
+          b.isTentacle &&
+          !b.dead &&
+          (bo.ownerBossId === undefined ||
+            b.ownerBossId === undefined ||
+            b.ownerBossId === bo.ownerBossId)
+      ) as (Block & {
         tentacleId: number
       })[]
       // Считаем, сколько щупалец ещё имеют живые сегменты.
@@ -356,7 +345,14 @@ export class BossSystem {
         return
       }
     } else if (bo.isCrab) {
-      const liveClaws = this.g.blocks.filter((b) => b.isClaw && !b.dead)
+      const liveClaws = this.g.blocks.filter(
+        (b) =>
+          b.isClaw &&
+          !b.dead &&
+          (bo.ownerBossId === undefined ||
+            b.ownerBossId === undefined ||
+            b.ownerBossId === bo.ownerBossId)
+      )
       // Если обе клешни ещё имеют целые сегменты — прямой урон отражается
       if (liveClaws.length >= 4) {
         this.g.sfx.brick(1)
@@ -367,7 +363,7 @@ export class BossSystem {
       /* Турбины-тарелки отклоняют удар: пока ОБА борта целы, корпус неуязвим.
          Снос любого звена борта (крепления или тарелки) открывает корпус —
          симметрично для left/right, как игрок и ожидает. */
-      if (cryoTurbinesAlive(this.g.blocks) >= 2) {
+      if (cryoTurbinesAlive(this.g.blocks, bo.ownerBossId) >= 2) {
         this.g.sfx.brick(1)
         this.g.fx.burst(bo.x, bo.y, "#a8e2ff", 6, 140)
         return
@@ -375,8 +371,7 @@ export class BossSystem {
     } else if (bo.isLamprey) {
       /* Минога: голова — смертельная точка (её снос убивает босса в
          `stepLamprey`), а хвост НЕ блокирует урон, а ослабляет его
-         (`lampreyDamageMult`). Раньше здесь стоял полный блок урона, из-за чего
-         бой с целым хвостом выглядел как «босс неубиваем». */
+         (`lampreyDamageMult`). */
       dmg *= lampreyDamageMult(this.g.blocks)
       if (!lampreyHeadExposed(this.g.blocks)) {
         // бьём по защищённому телу — видно, что удар ослаблен
@@ -406,7 +401,7 @@ export class BossSystem {
       this.g.fx.burst(
         bo.x + rand(-bo.r * 0.5, bo.r * 0.5),
         bo.y + rand(-bo.r * 0.3, bo.r * 0.3),
-        "#ff5ca8",
+        bo.duoColor ?? "#ff5ca8",
         8,
         200
       )
@@ -416,33 +411,64 @@ export class BossSystem {
       if (bo.isKraken && bo.krakenPhase === 1) {
         rebirthKraken(this.g, bo)
       } else {
-        this.kill()
+        this.kill(bo)
       }
     } else {
       this.g.pushHud()
     }
   }
 
-  /** Смерть босса: взрыв, цепочка детонации миньонов/бомб, дроп бонусов. */
-  kill() {
-    const bo = this.boss
+  /** Смерть босса: взрыв, цепочка детонации миньонов/бомб, дроп бонусов или ярость партнёра. */
+  kill(target?: BossState) {
+    const bo = target ?? this.boss ?? this.boss2
     if (!bo) return
-    this.boss = null
-    /* Тело миноги — сегменты-блоки: после смерти босса они остаются на арене и
-       держат уровень «незачищенным» (шар бьётся о невидимую преграду). Снимаем
-       их сразу: рендер тела выключится вместе с `boss`, а взрывы ниже нарисуют
-       цепочку по последним позициям. */
-    if (bo.isLamprey) clearLamprey(this.g.blocks)
-    // Лёд крио-дрона переживал победу и оставлял невидимые преграды на арене.
-    if (bo.isCryo) clearCryo(this.g.blocks)
+
+    const isPrimary = bo === this.boss
+    const partner = isPrimary ? this.boss2 : this.boss
+    const hasAlivePartner = Boolean(partner && partner.hp > 0)
+
+    if (hasAlivePartner && partner) {
+      this.lastDefeatedPartner = {
+        name: bo.duoName ?? (isPrimary ? "БОСС 1" : "БОСС 2"),
+        maxHp: bo.maxHp,
+        color: bo.duoColor ?? "#ff477e",
+      }
+      if (isPrimary) {
+        this.boss = partner
+        this.boss2 = null
+      } else {
+        this.boss2 = null
+      }
+      // Переход выжившего партнера в режим ярости!
+      partner.lastStand = true
+      partner.angryPhase = true
+      this.g.sfx.bossPhase?.("kraken")
+      this.g.fx.burst(partner.x, partner.y, "#ff2a6d", 28, 340)
+      this.g.fx.popups.push({
+        x: partner.x,
+        y: partner.y - partner.r - 28,
+        text: "ЯРОСТЬ ПАРТНЕРА! ⚡",
+        color: "#ff2a6d",
+        t: 0,
+        size: 26,
+      })
+      this.g.shake = Math.min(this.g.shake + 12, 18)
+    } else {
+      this.boss = null
+      this.boss2 = null
+      this.g.onBossKilled()
+    }
+
+    if (bo.isLamprey) clearLamprey(this.g.blocks, bo.ownerBossId)
+    if (bo.isCryo) clearCryo(this.g.blocks, bo.ownerBossId)
     if (bo.isKraken) clearKraken(this.g.blocks)
-    this.g.onBossKilled()
+
     this.g.addRawScore(1500)
     this.g.hitStop = Math.max(this.g.hitStop, 0.5)
     this.g.flash = 1
     this.g.shake = Math.min(this.g.shake + 14, 18)
     this.g.sfx.bossDie()
-    this.g.fx.burst(bo.x, bo.y, "#ff5ca8", 40, 420)
+    this.g.fx.burst(bo.x, bo.y, bo.duoColor ?? "#ff5ca8", 40, 420)
     this.g.fx.burst(bo.x, bo.y, "#ffc94d", 24, 330)
     this.g.fx.rings.push({
       x: bo.x,
@@ -453,23 +479,21 @@ export class BossSystem {
       t: 0,
     })
     this.g.fx.popups.push({ x: bo.x, y: bo.y, text: "+1500", color: "#ffc94d", t: 0, size: 30 })
-    /* Миньоны, бомбы и всё телесное — разлетается цепочкой взрывов. Правило:
-       блок, который рисует только рендер босса, обязан исчезнуть вместе с ним,
-       иначе остаётся невидимый коллайдер и зачистка уровня не наступает.
-       Турбины крио-дрона (`isCryoPart`) раньше сюда не входили — тарелки
-       переживали победу и держали уровень. Тело миноги (`clearLamprey`) уже
-       помечено мёртвыми — взрываем по точкам. */
+
     let i = 0
     for (const b of [...this.g.blocks]) {
-      if (
-        b.minionOrbit ||
-        b.bomb ||
-        b.isTentacle ||
-        b.isLampreySeg ||
-        b.isCryoPart ||
-        b.isClaw ||
-        b.isKrakenShard
-      ) {
+      const matchOwner = bo.ownerBossId !== undefined && b.ownerBossId === bo.ownerBossId
+      const shouldBoom =
+        matchOwner ||
+        (!hasAlivePartner &&
+          (b.minionOrbit ||
+            b.bomb ||
+            b.isTentacle ||
+            b.isLampreySeg ||
+            b.isCryoPart ||
+            b.isClaw ||
+            b.isKrakenShard))
+      if (shouldBoom) {
         this.g.boomQueue.push({ x: b.x, y: b.y, at: this.g.time + 0.12 + i * 0.1 })
         b.hp = 0
         b.dead = true
@@ -478,5 +502,9 @@ export class BossSystem {
     }
     this.g.blocks = this.g.blocks.filter((b) => !b.dead)
     this.g.pushHud()
+  }
+
+  killBoss(target?: BossState) {
+    this.kill(target)
   }
 }
