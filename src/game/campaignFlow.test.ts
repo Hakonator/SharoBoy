@@ -74,6 +74,12 @@ describe("сквозной цикл кампании по карте", () => {
       campaign: CampaignMap
       campaignPlayerId: number
       campaignVisited: number[]
+      bossSys: { clear: () => void }
+      transition: number
+      bannerTimer: number
+      countdown: number
+      minibosses: unknown[]
+      powers: unknown[]
     }
     const map = raw.campaign
     const startId = map.startId

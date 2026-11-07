@@ -11,6 +11,8 @@ import {
   recordChallengeChain,
   recordChallengeCrit,
   recordChallengePower,
+  recordChallengeCombo,
+  recordChallengeShieldLost,
 } from "../campaignChallenges"
 import { recordQuestProgress } from "../dailyQuests"
 import {
@@ -526,6 +528,20 @@ export function makePhysicsHost(g: Game): PhysicsWorld {
     },
     onShieldBreak: () => {
       triggerHaptic("damage", g.settings?.haptics)
+      if (g.activeChallenge) {
+        recordChallengeShieldLost(g.activeChallenge, () => {
+          g.fx.popups.push({
+            x: g.w / 2,
+            y: g.h * 0.42,
+            text: "ИСПЫТАНИЕ ПРОВАЛЕНО: ЩИТ ПОТЕРЯН!",
+            color: "#f87171",
+            t: 0,
+            size: 20,
+          })
+          g.sfx.loseLife()
+          pushHud(g)
+        })
+      }
       if (g.campaignRelics?.relicFrost) {
         g.frostUntil = Math.max(g.frostUntil, g.time + 6)
         g.fireUntil = 0
@@ -593,12 +609,40 @@ export function makePhysicsHost(g: Game): PhysicsWorld {
       }
     },
     onBlockDamage: (dmg, _block) => {
+      if (g.activeChallenge) {
+        recordChallengeCombo(g.activeChallenge, g.combo, () => {
+          g.fx.popups.push({
+            x: g.w / 2,
+            y: g.h * 0.44,
+            text: "СЕРИЯ КОМБО ДОСТИГНУТА! ⚡",
+            color: "#fbbf24",
+            t: 0,
+            size: 22,
+          })
+          g.sfx.win()
+          pushHud(g)
+        })
+      }
       if (g.mode === "endless" && g.endlessXp) {
         gainEndlessXp(g, Math.max(1, Math.round(dmg)))
       }
     },
     onBlockDestroyed: (tier = 1) => {
       g.runBlocksDestroyed++
+      if (g.activeChallenge) {
+        recordChallengeCombo(g.activeChallenge, g.combo, () => {
+          g.fx.popups.push({
+            x: g.w / 2,
+            y: g.h * 0.44,
+            text: "СЕРИЯ КОМБО ДОСТИГНУТА! ⚡",
+            color: "#fbbf24",
+            t: 0,
+            size: 22,
+          })
+          g.sfx.win()
+          pushHud(g)
+        })
+      }
       // Задания дня: счётчик общий с разбитыми блоками (T-059).
       recordQuestProgress({ blocksDestroyed: 1 })
       if (g.mode === "endless" && g.endlessXp) {

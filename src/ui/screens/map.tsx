@@ -8,12 +8,14 @@ import {
   IconCrystal,
   IconFish,
   IconJelly,
-  IconOctopus,
   IconBoss,
   IconShield,
   IconShop,
   IconTerminal,
   IconVortex,
+  IconCache,
+  IconQuest,
+  IconAltar,
 } from "../icons"
 import type { HudData } from "../../game/types"
 import { CAMPAIGN_MODIFIERS_MAP } from "../../game/campaignModifiers"
@@ -423,6 +425,54 @@ export function MapScreen({
               const b = byId.get(e.to)
               if (!a || !b) return null
               const active = view.playerId === e.from
+              const isSideBranch =
+                a.isSidePocket ||
+                b.isSidePocket ||
+                a.isCache ||
+                b.isCache ||
+                a.isQuest ||
+                b.isQuest ||
+                a.isAltar ||
+                b.isAltar
+
+              if (isSideBranch) {
+                const isQuest = a.isQuest || b.isQuest
+                const isCache = a.isCache || b.isCache
+                const isAltar = a.isAltar || b.isAltar
+                const branchStroke = isQuest
+                  ? active
+                    ? "#fbbf24"
+                    : "rgba(251, 191, 36, 0.65)"
+                  : isCache
+                    ? active
+                      ? "#34d399"
+                      : "rgba(52, 211, 153, 0.65)"
+                    : isAltar
+                      ? active
+                        ? "#c084fc"
+                        : "rgba(192, 132, 252, 0.65)"
+                      : active
+                        ? "#35e0ff"
+                        : "rgba(63, 148, 181, 0.55)"
+
+                return (
+                  <line
+                    key={`${e.from}-${e.to}`}
+                    x1={nodeX(a.x)}
+                    y1={a.y * 100}
+                    x2={nodeX(b.x)}
+                    y2={b.y * 100}
+                    stroke={branchStroke}
+                    strokeWidth={1.5}
+                    strokeDasharray="2.5 2"
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                    data-testid="side-branch-line"
+                  />
+                )
+              }
+
+              // Магистральные боевые узлы: яркие циановые линии связи шириной 3 px
               return (
                 <line
                   key={`${e.from}-${e.to}`}
@@ -430,11 +480,11 @@ export function MapScreen({
                   y1={a.y * 100}
                   x2={nodeX(b.x)}
                   y2={b.y * 100}
-                  stroke={active ? "#35e0ff" : "rgba(63,148,181,0.45)"}
-                  strokeWidth={active ? 1.2 : 0.7}
-                  strokeDasharray={active ? undefined : "2.4 1.8"}
+                  stroke={active ? "#35e0ff" : "rgba(53, 224, 255, 0.7)"}
+                  strokeWidth={3}
                   strokeLinecap="round"
                   vectorEffect="non-scaling-stroke"
+                  data-testid="main-spine-line"
                 />
               )
             })}
@@ -455,99 +505,112 @@ export function MapScreen({
           </svg>
 
           {/* Динамическая технологичная рамка текущего положения игрока */}
-          {effectiveNode && (
-            <div
-              data-testid="current-node-reticle"
-              className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center ${
-                effectiveNode.isBoss
-                  ? "h-20 w-20 sm:h-24 sm:w-24"
-                  : "h-16 w-16 sm:h-[72px] sm:w-[72px]"
-              } ${isTeleporting ? "anim-warp" : "anim-radar"}`}
-              style={{
-                left: `${nodeX(effectiveNode.x)}px`,
-                top: `${effectiveNode.y * 100}%`,
-                transition: !mounted
-                  ? "none"
-                  : isTeleporting
-                    ? "left 0.95s cubic-bezier(0.22, 1, 0.36, 1), top 0.95s cubic-bezier(0.22, 1, 0.36, 1)"
-                    : "left 0.55s cubic-bezier(0.2, 0.9, 0.3, 1), top 0.55s cubic-bezier(0.2, 0.9, 0.3, 1)",
-              }}
-              aria-hidden
-            >
-              <svg viewBox="0 0 80 80" className="h-full w-full" fill="none">
-                <defs>
-                  <filter id="reticle-glow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="2.5" result="blur" />
-                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                  </filter>
-                </defs>
+          {effectiveNode &&
+            (() => {
+              const isSmall =
+                effectiveNode.isCache || effectiveNode.isQuest || effectiveNode.isAltar
+              const reticleSize = effectiveNode.isBoss
+                ? "h-20 w-20 sm:h-24 sm:w-24"
+                : effectiveNode.isCache
+                  ? "h-11 w-11 sm:h-12 sm:w-12"
+                  : effectiveNode.isQuest || effectiveNode.isAltar
+                    ? "h-12 w-12 sm:h-14 sm:w-14"
+                    : "h-16 w-16 sm:h-[72px] sm:w-[72px]"
+              const outerR = effectiveNode.isBoss ? "38" : isSmall ? "24" : "33"
+              const innerR = effectiveNode.isBoss ? "34" : isSmall ? "19" : "28"
 
-                {/* 4 угловые тактические скобки [ ] вокруг границ узла */}
-                <g
-                  stroke={isTeleporting ? "#ffc94d" : "#35e0ff"}
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  filter="url(#reticle-glow)"
+              return (
+                <div
+                  data-testid="current-node-reticle"
+                  className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center ${reticleSize} ${
+                    isTeleporting ? "anim-warp" : "anim-radar"
+                  }`}
+                  style={{
+                    left: `${nodeX(effectiveNode.x)}px`,
+                    top: `${effectiveNode.y * 100}%`,
+                    transition: !mounted
+                      ? "none"
+                      : isTeleporting
+                        ? "left 0.95s cubic-bezier(0.22, 1, 0.36, 1), top 0.95s cubic-bezier(0.22, 1, 0.36, 1)"
+                        : "left 0.55s cubic-bezier(0.2, 0.9, 0.3, 1), top 0.55s cubic-bezier(0.2, 0.9, 0.3, 1)",
+                  }}
+                  aria-hidden
                 >
-                  {/* Верхний левый */}
-                  <path d="M 6 22 L 6 8 L 22 8" />
-                  {/* Верхний правый */}
-                  <path d="M 58 8 L 74 8 L 74 22" />
-                  {/* Нижний левый */}
-                  <path d="M 6 58 L 6 72 L 22 72" />
-                  {/* Нижний правый */}
-                  <path d="M 58 72 L 74 72 L 74 58" />
-                </g>
+                  <svg viewBox="0 0 80 80" className="h-full w-full" fill="none">
+                    <defs>
+                      <filter id="reticle-glow" x="-20%" y="-20%" width="140%" height="140%">
+                        <feGaussianBlur stdDeviation="2.5" result="blur" />
+                        <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                      </filter>
+                    </defs>
 
-                {/* Внешнее тактическое кольцо со штрихами (вращается по часовой) */}
-                <circle
-                  cx="40"
-                  cy="40"
-                  r={effectiveNode.isBoss ? "38" : "33"}
-                  stroke={isTeleporting ? "rgba(255,201,77,0.75)" : "rgba(53,224,255,0.7)"}
-                  strokeWidth="1.2"
-                  strokeDasharray="4 6"
-                  className="anim-spin-slow origin-center"
-                />
+                    {/* 4 угловые тактические скобки [ ] вокруг границ узла */}
+                    <g
+                      stroke={isTeleporting ? "#ffc94d" : "#35e0ff"}
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      filter="url(#reticle-glow)"
+                    >
+                      {/* Верхний левый */}
+                      <path d="M 6 22 L 6 8 L 22 8" />
+                      {/* Верхний правый */}
+                      <path d="M 58 8 L 74 8 L 74 22" />
+                      {/* Нижний левый */}
+                      <path d="M 6 58 L 6 72 L 22 72" />
+                      {/* Нижний правый */}
+                      <path d="M 58 72 L 74 72 L 74 58" />
+                    </g>
 
-                {/* Внутреннее сканирующее кольцо (вращается против часовой) */}
-                <circle
-                  cx="40"
-                  cy="40"
-                  r={effectiveNode.isBoss ? "34" : "28"}
-                  stroke={isTeleporting ? "rgba(255,201,77,0.4)" : "rgba(93,255,176,0.45)"}
-                  strokeWidth="1"
-                  strokeDasharray="8 12"
-                  className="anim-spin-reverse origin-center"
-                />
+                    {/* Внешнее тактическое кольцо со штрихами (вращается по часовой) */}
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r={outerR}
+                      stroke={isTeleporting ? "rgba(255,201,77,0.75)" : "rgba(53,224,255,0.7)"}
+                      strokeWidth="1.2"
+                      strokeDasharray="4 6"
+                      className="anim-spin-slow origin-center"
+                    />
 
-                {/* Прицельные маркерные засечки */}
-                <g
-                  stroke={isTeleporting ? "#ffc94d" : "#35e0ff"}
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                >
-                  <line x1="40" y1="2" x2="40" y2="6" />
-                  <line x1="40" y1="74" x2="40" y2="78" />
-                  <line x1="2" y1="40" x2="6" y2="40" />
-                  <line x1="74" y1="40" x2="78" y2="40" />
-                </g>
-              </svg>
+                    {/* Внутреннее сканирующее кольцо (вращается против часовой) */}
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r={innerR}
+                      stroke={isTeleporting ? "rgba(255,201,77,0.4)" : "rgba(93,255,176,0.45)"}
+                      strokeWidth="1"
+                      strokeDasharray="8 12"
+                      className="anim-spin-reverse origin-center"
+                    />
 
-              {/* Динамический плавающий маркер статуса */}
-              <div
-                className={`absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border px-2 py-0.5 font-display text-[9px] tracking-widest backdrop-blur-sm transition-colors ${
-                  isTeleporting
-                    ? "border-gold/80 bg-gold/20 text-gold shadow-[0_0_12px_rgba(255,201,77,0.7)] animate-pulse"
-                    : "border-cyan-neon/60 bg-abyss/85 text-cyan-neon shadow-[0_0_10px_rgba(53,224,255,0.45)]"
-                }`}
-              >
-                <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-mint animate-ping" />
-                {isTeleporting ? "ТЕЛЕПОРТАЦИЯ..." : "ТЕКУЩИЙ СЕКТОР"}
-              </div>
-            </div>
-          )}
+                    {/* Прицельные маркерные засечки */}
+                    <g
+                      stroke={isTeleporting ? "#ffc94d" : "#35e0ff"}
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    >
+                      <line x1="40" y1="2" x2="40" y2="6" />
+                      <line x1="40" y1="74" x2="40" y2="78" />
+                      <line x1="2" y1="40" x2="6" y2="40" />
+                      <line x1="74" y1="40" x2="78" y2="40" />
+                    </g>
+                  </svg>
+
+                  {/* Динамический плавающий маркер статуса */}
+                  <div
+                    className={`absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border px-2 py-0.5 font-display text-[9px] tracking-widest backdrop-blur-sm transition-colors ${
+                      isTeleporting
+                        ? "border-gold/80 bg-gold/20 text-gold shadow-[0_0_12px_rgba(255,201,77,0.7)] animate-pulse"
+                        : "border-cyan-neon/60 bg-abyss/85 text-cyan-neon shadow-[0_0_10px_rgba(53,224,255,0.45)]"
+                    }`}
+                  >
+                    <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-mint animate-ping" />
+                    {isTeleporting ? "ТЕЛЕПОРТАЦИЯ..." : "ТЕКУЩИЙ СЕКТОР"}
+                  </div>
+                </div>
+              )
+            })()}
 
           {view.nodes
             .filter((n) => revealed.has(n.id))
@@ -558,18 +621,63 @@ export function MapScreen({
               const isBacktrack = clickable && view.visited.includes(n.id)
               const mbKinds = view.minibosses[n.id] ?? []
               const showMb = view.visited.includes(n.id) && mbKinds.length > 0
-              const size = n.isBoss ? "h-14 w-14 sm:h-16 sm:w-16" : "h-11 w-11 sm:h-12 sm:w-12"
+              const isBoss = n.isBoss
+              const isCache = Boolean(n.isCache)
+              const isQuest = Boolean(n.isQuest)
+              const isAltar = Boolean(n.isAltar)
+
+              // Визуальная иерархия размеров узлов:
+              // - Босс: 64x64 px (h-16 w-16)
+              // - Схрон/тайник: 28x28 px (h-7 w-7)
+              // - Квест-ответвление: 32x32 px (h-8 w-8)
+              // - Древний алтарь: 36x36 px (h-9 w-9)
+              // - Магистральные боевые / обычные узлы: 48x48 px (h-12 w-12)
+              const size = isBoss
+                ? "h-16 w-16 sm:h-16 sm:w-16"
+                : isCache
+                  ? "h-7 w-7 sm:h-7 sm:w-7"
+                  : isQuest
+                    ? "h-8 w-8 sm:h-8 sm:w-8"
+                    : isAltar
+                      ? "h-9 w-9 sm:h-9 sm:w-9"
+                      : "h-12 w-12 sm:h-12 sm:w-12"
+
+              const shape = isQuest
+                ? "rotate-45 rounded-lg"
+                : isCache
+                  ? "rounded-md"
+                  : isAltar
+                    ? "rounded-xl"
+                    : "rounded-2xl"
 
               let tint = "bg-deep border border-line text-dim/70"
               if (isEventTarget) {
                 tint =
                   "border-2 border-gold bg-gold text-abyss shadow-[0_0_0_4px_rgba(255,201,77,0.25),0_0_24px_rgba(255,201,77,0.85)] animate-pulse"
-              } else if (n.isBoss) {
+              } else if (isBoss) {
                 tint = isCurrent
                   ? "border-2 border-coral bg-coral/30 text-coral shadow-[0_0_24px_rgba(255,106,92,0.95)]"
                   : clickable
                     ? "border-2 border-coral bg-coral text-abyss shadow-[0_0_24px_rgba(255,106,92,0.9)]"
                     : "border-2 border-coral/70 bg-deep/90 text-coral/80 shadow-[0_0_16px_rgba(255,106,92,0.6)]"
+              } else if (isCache) {
+                tint = isCurrent
+                  ? "border-2 border-emerald-400 bg-emerald-400 text-abyss shadow-[0_0_18px_rgba(52,211,153,0.95)]"
+                  : clickable
+                    ? "border-2 border-emerald-400 bg-emerald-950/90 text-emerald-300 shadow-[0_0_14px_rgba(52,211,153,0.85)]"
+                    : "border border-emerald-400/50 bg-emerald-950/60 text-emerald-300/70"
+              } else if (isQuest) {
+                tint = isCurrent
+                  ? "border-2 border-amber-400 bg-amber-400 text-abyss shadow-[0_0_18px_rgba(251,191,36,0.95)]"
+                  : clickable
+                    ? "border-2 border-amber-400 bg-amber-950/90 text-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.85)]"
+                    : "border border-amber-400/50 bg-amber-950/60 text-amber-300/70"
+              } else if (isAltar) {
+                tint = isCurrent
+                  ? "border-2 border-purple-400 bg-purple-400 text-abyss shadow-[0_0_18px_rgba(192,132,252,0.95)]"
+                  : clickable
+                    ? "border-2 border-purple-400 bg-purple-950/90 text-purple-300 shadow-[0_0_14px_rgba(192,132,252,0.85)]"
+                    : "border border-purple-400/50 bg-purple-950/60 text-purple-300/70"
               } else if (n.isShop) {
                 tint = isCurrent
                   ? "border-2 border-gold bg-gold text-abyss shadow-[0_0_18px_rgba(255,201,77,0.9)]"
@@ -609,9 +717,28 @@ export function MapScreen({
                 <button
                   key={n.id}
                   data-node-button="true"
+                  data-node-type={
+                    isBoss
+                      ? "boss"
+                      : isCache
+                        ? "cache"
+                        : isQuest
+                          ? "quest"
+                          : isAltar
+                            ? "altar"
+                            : n.isShop
+                              ? "shop"
+                              : n.isChallenge
+                                ? "challenge"
+                                : n.isTerminal
+                                  ? "terminal"
+                                  : n.isEvent
+                                    ? "event"
+                                    : "combat"
+                  }
                   disabled={!clickable || travelTargetId !== null}
                   onClick={() => clickable && travelTargetId === null && handleNodeClick(n.id)}
-                  className={`absolute flex items-center justify-center -translate-x-1/2 -translate-y-1/2 select-none rounded-2xl font-display leading-none ${size} ${tint} backdrop-blur-sm ${
+                  className={`absolute flex items-center justify-center -translate-x-1/2 -translate-y-1/2 select-none font-display leading-none ${size} ${shape} ${tint} backdrop-blur-sm ${
                     clickable && travelTargetId === null
                       ? "cursor-pointer group z-20 transition-transform hover:scale-115 active:scale-95"
                       : isCurrent
@@ -621,8 +748,16 @@ export function MapScreen({
                   style={{ left: `${nodeX(n.x)}px`, top: `${n.y * 100}%` }}
                   aria-label={clickable ? `Открыть узел ${n.name}` : n.name}
                 >
-                  {n.isBoss ? (
+                  {isBoss ? (
                     <IconBoss kind={n.bossKind} className="h-8 w-8 sm:h-9 sm:w-9" />
+                  ) : isCache ? (
+                    <IconCache className="h-4 w-4" />
+                  ) : isQuest ? (
+                    <div className="-rotate-45 flex items-center justify-center">
+                      <IconQuest className="h-4 w-4" />
+                    </div>
+                  ) : isAltar ? (
+                    <IconAltar className="h-4 w-4" />
                   ) : n.isShop ? (
                     <IconShop className="h-5 w-5 sm:h-6 sm:w-6" />
                   ) : n.isChallenge ? (
@@ -670,21 +805,42 @@ export function MapScreen({
                             ? "text-gold"
                             : isBacktrack
                               ? "text-emerald-200"
-                              : n.isShop
-                                ? "text-gold"
-                                : n.isChallenge
-                                  ? "text-[#ff477e]"
-                                  : n.isEvent
-                                    ? "text-amber-300"
-                                    : isCurrent
-                                      ? "text-cyan-neon"
-                                      : "text-foam"
+                              : isCache
+                                ? "text-emerald-300"
+                                : isQuest
+                                  ? "text-amber-300"
+                                  : isAltar
+                                    ? "text-purple-300"
+                                    : n.isShop
+                                      ? "text-gold"
+                                      : n.isChallenge
+                                        ? "text-[#ff477e]"
+                                        : n.isEvent
+                                          ? "text-amber-300"
+                                          : isCurrent
+                                            ? "text-cyan-neon"
+                                            : "text-foam"
                         }`}
                       >
-                        {n.isChallenge && n.challenge ? n.challenge.title : n.name}
+                        {isCache
+                          ? n.name
+                          : isQuest && n.challenge
+                            ? n.challenge.title
+                            : n.isChallenge && n.challenge
+                              ? n.challenge.title
+                              : n.name}
                       </span>
-                      {n.isChallenge && n.challenge && clickable && (
-                        <span className="whitespace-nowrap font-display text-[9px] text-[#ff477e]/90 drop-shadow-[0_1px_0_rgba(4,18,26,0.9)] sm:text-[10px]">
+                      {isCache && clickable && (
+                        <span className="whitespace-nowrap font-display text-[9px] text-emerald-300/90 drop-shadow-[0_1px_0_rgba(4,18,26,0.9)] sm:text-[10px]">
+                          +СХРОН (30с)
+                        </span>
+                      )}
+                      {(isQuest || n.isChallenge) && n.challenge && clickable && (
+                        <span
+                          className={`whitespace-nowrap font-display text-[9px] drop-shadow-[0_1px_0_rgba(4,18,26,0.9)] sm:text-[10px] ${
+                            isQuest ? "text-amber-300/90" : "text-[#ff477e]/90"
+                          }`}
+                        >
                           +{n.challenge.rewardCrystals} 💎 +{n.challenge.rewardMeta} 💠
                         </span>
                       )}
@@ -725,17 +881,25 @@ export function MapScreen({
             <IconCombat className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             БОЙ
           </div>
-          <div className="hud-chip flex items-center justify-center gap-1.5 px-3 py-1 font-display text-[10px] tracking-wider text-purple-300 sm:text-xs">
-            <IconShop className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            ЛАВКА ЗА КРИСТАЛЛЫ
+          <div className="hud-chip flex items-center justify-center gap-1.5 px-3 py-1 font-display text-[10px] tracking-wider text-amber-300 sm:text-xs">
+            <IconQuest className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            КВЕСТ-ВЕТКА
           </div>
-          <div className="hud-chip flex items-center justify-center gap-1.5 px-3 py-1 font-display text-[10px] tracking-wider text-[#ff477e] sm:text-xs">
-            <IconChallenge className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            ИСПЫТАНИЕ (+💎 +💠)
+          <div className="hud-chip flex items-center justify-center gap-1.5 px-3 py-1 font-display text-[10px] tracking-wider text-emerald-300 sm:text-xs">
+            <IconCache className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            СХРОН (30с)
+          </div>
+          <div className="hud-chip flex items-center justify-center gap-1.5 px-3 py-1 font-display text-[10px] tracking-wider text-purple-300 sm:text-xs">
+            <IconAltar className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            АЛТАРЬ
+          </div>
+          <div className="hud-chip flex items-center justify-center gap-1.5 px-3 py-1 font-display text-[10px] tracking-wider text-gold sm:text-xs">
+            <IconShop className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            ЛАВКА
           </div>
           <div className="hud-chip flex items-center justify-center gap-1.5 px-3 py-1 font-display text-[10px] tracking-wider text-coral sm:text-xs">
-            <IconOctopus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            БОСС АКТА
+            <IconBoss kind="octopus" className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            БОСС
           </div>
         </div>
 

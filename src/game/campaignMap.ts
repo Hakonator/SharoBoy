@@ -24,6 +24,9 @@ export {
   GENERAL_EVENT_NAMES,
   TERMINAL_NAMES,
   SIDE_POCKET_NAMES,
+  CACHE_NAMES,
+  QUEST_NAMES,
+  ALTAR_NAMES,
   getActTerminalTier,
   SHOP_NODE_CHANCE,
   CHALLENGE_NODE_CHANCE,
@@ -32,6 +35,7 @@ export {
   TIER_STEP_NODE_WIDTHS,
   generateCampaignMap,
 } from "./campaignMapLayout"
+export { createQuestChallenge, createCacheChallenge } from "./campaignChallenges"
 
 export interface CampaignNode {
   /** Сквозной числовой идентификатор узла. */
@@ -63,6 +67,12 @@ export interface CampaignNode {
   isTerminal?: boolean
   /** Боковой тупиковый карман/отсек станции для побочных миссий и находок. */
   isSidePocket?: boolean
+  /** Малый узел тайника/схрона: 30-секундная блиц-комната с контейнером наград (28x28). */
+  isCache?: boolean
+  /** Малый узел квеста-ответвления с особыми правилами боя (32x32). */
+  isQuest?: boolean
+  /** Древний алтарь жертвоприношений станции: получение даров/реликвий (36x36). */
+  isAltar?: boolean
   /** Квестовое боевое условие для узла-испытания. */
   challenge?: CampaignChallenge
   /** Вид босса для узлов боссов Актов и Финала. */

@@ -13,6 +13,11 @@ import {
   outgoingIds,
   visibleFrom,
   SIDE_POCKET_NAMES,
+  CACHE_NAMES,
+  QUEST_NAMES,
+  ALTAR_NAMES,
+  CHALLENGE_NAMES,
+  SHOP_NAMES,
   type CampaignMap,
 } from "./campaignMap"
 import { EVENT_NAMES } from "./campaignMapLayout"
@@ -63,15 +68,19 @@ describe("generateCampaignMap", () => {
         }
       }
 
-      // ветвление магистрали: у обычного узла магистрали 2..4 исходящих, у босса — ни одного
+      // ветвление магистрали: у обычного узла магистрали 2..4 исходящих вперед по магистрали, у босса — ни одного
       for (const n of map.nodes) {
-        const out = outgoingIds(map, n.id)
         if (n.id === map.bossId || n.isSidePocket) {
           continue
         }
+        const forwardOut = map.edges.filter((e) => {
+          if (e.from !== n.id) return false
+          const toNode = nodeById(map, e.to)
+          return toNode && toNode.tier === n.tier + 1 && !toNode.isSidePocket
+        })
         const nextWidth = map.nodes.filter((m) => m.tier === n.tier + 1 && !m.isSidePocket).length
-        expect(out.length).toBeGreaterThanOrEqual(Math.min(MIN_BRANCHES, nextWidth))
-        expect(out.length).toBeLessThanOrEqual(MAX_BRANCHES)
+        expect(forwardOut.length).toBeGreaterThanOrEqual(Math.min(MIN_BRANCHES, nextWidth))
+        expect(forwardOut.length).toBeLessThanOrEqual(MAX_BRANCHES)
       }
 
       // достижимость от старта: у всех, кроме старта, есть родитель
@@ -87,10 +96,8 @@ describe("generateCampaignMap", () => {
       for (const p of pockets) {
         expect(
           SIDE_POCKET_NAMES.includes(p.name) ||
-            ["ИСПЫТАНИЕ", "АРЕНА БЕЗДНЫ", "ЛОГОВО СТРАЖА", "ЦИХЛИДА-ХИЩНИК"].includes(p.name) ||
-            ["ТОРГОВЕЦ", "ЛАВКА ГЛУБИН", "ПОДВОДНЫЙ БАЗАР", "ТАЙНИК КОНТРАБАНДИСТА"].includes(
-              p.name
-            ) ||
+            CHALLENGE_NAMES.includes(p.name) ||
+            SHOP_NAMES.includes(p.name) ||
             EVENT_NAMES.includes(p.name)
         ).toBe(true)
       }
@@ -227,7 +234,7 @@ describe("generateCampaignMap", () => {
         expect(n.isEvent).toBe(false)
         expect(n.tier).toBeGreaterThanOrEqual(3)
         expect(n.tier).toBeLessThan(map.tiers - 1)
-        expect(["ИСПЫТАНИЕ", "АРЕНА БЕЗДНЫ", "ЛОГОВО СТРАЖА", "ЦИХЛИДА-ХИЩНИК"]).toContain(n.name)
+        expect([...CHALLENGE_NAMES, ...QUEST_NAMES]).toContain(n.name)
       }
     }
     expect(totalChallenges).toBeGreaterThan(0)
@@ -274,5 +281,41 @@ describe("generateCampaignMap", () => {
     expect(getActTerminalTier(1, 15)).toBe(2)
     expect(getActTerminalTier(2, 15)).toBe(7)
     expect(getActTerminalTier(3, 15)).toBe(12)
+  })
+
+  it("T-080: генерирует малые узлы схронов, квестов и алтарей в боковых карманах станции", () => {
+    let foundCache = false
+    let foundQuest = false
+    let foundAltar = false
+
+    for (let seed = 1; seed <= 40; seed++) {
+      const map = generateCampaignMap(seed)
+      for (const n of map.nodes) {
+        if (n.isCache) {
+          foundCache = true
+          expect(n.isSidePocket).toBe(true)
+          expect(CACHE_NAMES).toContain(n.name)
+          expect(n.challenge?.kind).toBe("blitz_cache")
+          expect(n.challenge?.targetValue).toBe(30)
+        }
+        if (n.isQuest) {
+          foundQuest = true
+          expect(n.isSidePocket).toBe(true)
+          expect(n.isChallenge).toBe(true)
+          expect(n.challenge).toBeDefined()
+          expect(n.tier).toBeGreaterThanOrEqual(3)
+        }
+        if (n.isAltar) {
+          foundAltar = true
+          expect(n.isSidePocket).toBe(true)
+          expect(n.isEvent).toBe(true)
+          expect(ALTAR_NAMES).toContain(n.name)
+        }
+      }
+    }
+
+    expect(foundCache).toBe(true)
+    expect(foundQuest).toBe(true)
+    expect(foundAltar).toBe(true)
   })
 })

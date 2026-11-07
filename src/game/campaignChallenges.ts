@@ -14,6 +14,9 @@ export type ChallengeKind =
   | "power_hunter"
   | "chain_master"
   | "armor_breaker"
+  | "combo_keeper"
+  | "shield_protect"
+  | "blitz_cache"
 
 /**
  * Полный набор видов испытаний. Порядок фиксирован: выбор идёт по индексу
@@ -28,6 +31,13 @@ export const CHALLENGE_KINDS: readonly ChallengeKind[] = [
   "power_hunter",
   "chain_master",
   "armor_breaker",
+]
+
+/** Набор видов испытаний для побочных квест-ответвлений. */
+export const QUEST_CHALLENGE_KINDS: readonly ChallengeKind[] = [
+  "combo_keeper",
+  "shield_protect",
+  "speed_clear",
 ]
 
 /**
@@ -161,6 +171,100 @@ export function createCampaignChallenge(seed: number, tier: number): CampaignCha
         rewardMeta,
       }
     }
+    case "combo_keeper": {
+      const targetCombo = tier < 8 ? 12 : 15
+      return {
+        kind,
+        title: "СЕРИЯ КОМБО",
+        description: `Удержите серию комбо не менее ${targetCombo} ударов`,
+        targetValue: targetCombo,
+        rewardCrystals: rewardCrystals + 10,
+        rewardMeta,
+      }
+    }
+    case "shield_protect": {
+      return {
+        kind,
+        title: "НЕПРОБИВАЕМЫЙ ЩИТ",
+        description: "Зачистите сектор без потери щита",
+        targetValue: 1,
+        rewardCrystals: rewardCrystals + 15,
+        rewardMeta,
+      }
+    }
+    case "blitz_cache": {
+      return {
+        kind,
+        title: "БЛИЦ-ВЗЛОМ СХРОНА",
+        description: "Взломайте контейнер схрона за 30 секунд",
+        targetValue: 30,
+        rewardCrystals: rewardCrystals + 25,
+        rewardMeta: rewardMeta + 1,
+      }
+    }
+  }
+}
+
+/**
+ * Специализированная генерация квеста-испытания для побочных ответвлений.
+ * Фокусируется на комбо >= 15, сохранении щита и скоростной зачистке.
+ */
+export function createQuestChallenge(seed: number, tier: number): CampaignChallenge {
+  const rng = mulberry32(seed)
+  const kind = QUEST_CHALLENGE_KINDS[Math.floor(rng() * QUEST_CHALLENGE_KINDS.length)]
+  const rewardMeta = tier >= 15 ? 2 : 1
+  const rewardCrystals = Math.round(55 + tier * 2 + rng() * 15)
+
+  if (kind === "combo_keeper") {
+    const targetValue = tier < 8 ? 12 : 15
+    return {
+      kind,
+      title: "СЕРИЯ КОМБО",
+      description: `Удержите серию комбо не менее ${targetValue} ударов`,
+      targetValue,
+      rewardCrystals: rewardCrystals + 10,
+      rewardMeta,
+    }
+  }
+
+  if (kind === "shield_protect") {
+    return {
+      kind,
+      title: "НЕПРОБИВАЕМЫЙ ЩИТ",
+      description: "Зачистите сектор без потери щита",
+      targetValue: 1,
+      rewardCrystals: rewardCrystals + 15,
+      rewardMeta,
+    }
+  }
+
+  // speed_clear для квест-ветки
+  const timeLimit = Math.round(45 + tier * 0.7)
+  return {
+    kind,
+    title: "СПРИНТ-ЗАЧИСТКА",
+    description: `Уничтожьте все цели быстрее чем за ${timeLimit} сек`,
+    targetValue: timeLimit,
+    rewardCrystals: rewardCrystals + 5,
+    rewardMeta,
+  }
+}
+
+/**
+ * Генерация испытания для тайников/схронов станции:
+ * Блиц-комната с жестким лимитом в 30 секунд и богатой наградой.
+ */
+export function createCacheChallenge(seed: number, tier: number): CampaignChallenge {
+  const rng = mulberry32(seed)
+  const rewardMeta = tier >= 18 ? 3 : 2
+  const rewardCrystals = Math.round(65 + tier * 2 + rng() * 20)
+  return {
+    kind: "blitz_cache",
+    title: "БЛИЦ-ВЗЛОМ СХРОНА",
+    description: "Взломайте контейнер схрона за 30 секунд",
+    targetValue: 30,
+    rewardCrystals,
+    rewardMeta,
   }
 }
 
@@ -190,7 +294,7 @@ export function initActiveChallenge(
   }
   return {
     def,
-    progress: 0,
+    progress: def.kind === "shield_protect" ? 1 : 0,
     failed: false,
     completed: false,
     notifiedFail: false,
@@ -208,7 +312,7 @@ export function updateActiveChallenge(
 ): void {
   if (active.failed || active.completed) return
 
-  if (active.def.kind === "speed_clear") {
+  if (active.def.kind === "speed_clear" || active.def.kind === "blitz_cache") {
     active.progress += dt
     if (active.progress >= active.def.targetValue) {
       active.failed = true
@@ -225,7 +329,7 @@ export function updateActiveChallenge(
 
 /**
  * Виды испытаний, у которых прогресс копится по событиям (подбор бонуса, цепная
- * детонация, снятая броня), а не по таймеру. Для них `completed` — единственный
+ * детонация, снятая броня, комбо), а не по таймеру. Для них `completed` — единственный
  * признак успеха: потеря шара испытание не проваливает.
  */
 export function isCollectiveChallenge(kind: ChallengeKind): boolean {
@@ -233,7 +337,8 @@ export function isCollectiveChallenge(kind: ChallengeKind): boolean {
     kind === "crit_hunter" ||
     kind === "power_hunter" ||
     kind === "chain_master" ||
-    kind === "armor_breaker"
+    kind === "armor_breaker" ||
+    kind === "combo_keeper"
   )
 }
 
@@ -249,6 +354,33 @@ function advanceChallenge(
   if (active.progress >= active.def.targetValue && !active.completed) {
     active.completed = true
     onTargetReached?.()
+  }
+}
+
+/** Регистрация комбо: обновляет максимум серии и завершает при достижении цели. */
+export function recordChallengeCombo(
+  active: ActiveChallengeState,
+  combo: number,
+  onTargetReached?: () => void
+): void {
+  if (active.failed || active.def.kind !== "combo_keeper") return
+  const current = Number.isFinite(combo) ? Math.max(0, Math.floor(combo)) : 0
+  if (current > active.progress) {
+    active.progress = current
+  }
+  if (active.progress >= active.def.targetValue && !active.completed) {
+    active.completed = true
+    onTargetReached?.()
+  }
+}
+
+/** Регистрация потери щита или удара в корпус: проваливает shield_protect. */
+export function recordChallengeShieldLost(active: ActiveChallengeState, onFail?: () => void): void {
+  if (active.failed) return
+  if (active.def.kind === "shield_protect") {
+    active.failed = true
+    active.progress = 0
+    onFail?.()
   }
 }
 
@@ -288,13 +420,18 @@ export function recordChallengeArmor(
 }
 
 /**
- * Регистрация падения мяча: проваливает flawless и survive_time.
- * Счётные виды (криты, бонусы, цепи, броня) шар не теряют — у них цель набирается
+ * Регистрация падения мяча: проваливает flawless, survive_time, shield_protect и blitz_cache.
+ * Счётные виды (криты, бонусы, цепи, броня, комбо) шар не теряют — у них цель набирается
  * событиями, иначе испытание было бы непроходимым при обычной игре.
  */
 export function recordChallengeBallLost(active: ActiveChallengeState, onFail?: () => void): void {
   if (active.failed) return
-  if (active.def.kind === "flawless" || active.def.kind === "survive_time") {
+  if (
+    active.def.kind === "flawless" ||
+    active.def.kind === "survive_time" ||
+    active.def.kind === "shield_protect" ||
+    active.def.kind === "blitz_cache"
+  ) {
     active.failed = true
     onFail?.()
   }
@@ -349,6 +486,22 @@ export function formatChallengeHud(active: ActiveChallengeState): ActiveChalleng
       case "armor_breaker": {
         statusText = `🛡 ${progress} / ${def.targetValue}`
         progressRatio = Math.min(1, progress / def.targetValue)
+        break
+      }
+      case "combo_keeper": {
+        statusText = `⚡ ${progress} / ${def.targetValue}`
+        progressRatio = Math.min(1, progress / def.targetValue)
+        break
+      }
+      case "shield_protect": {
+        statusText = "🛡️ ЩИТ ЦЕЛ"
+        progressRatio = 1
+        break
+      }
+      case "blitz_cache": {
+        const remaining = Math.max(0, def.targetValue - progress)
+        statusText = `⏱ ${remaining.toFixed(1)} с`
+        progressRatio = Math.max(0, 1 - progress / def.targetValue)
         break
       }
     }

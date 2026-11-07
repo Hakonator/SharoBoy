@@ -1,6 +1,11 @@
 import { clamp, mulberry32 } from "./utils"
 import type { CampaignEdge, CampaignMap, CampaignNode } from "./campaignMap"
-import { createCampaignChallenge } from "./campaignChallenges"
+import {
+  type CampaignChallenge,
+  createCampaignChallenge,
+  createQuestChallenge,
+  createCacheChallenge,
+} from "./campaignChallenges"
 import { pickBossVariant } from "./bossVariants"
 
 /** Количество ярусов карты (последний ярус — босс). */
@@ -71,6 +76,7 @@ export const GENERAL_EVENT_NAMES = [
   "ГРОТ",
   "ГЕЙЗЕР",
   "АЛТАРЬ БЕЗДНЫ",
+  "ДРЕВНИЙ АЛТАРЬ",
   "СУНДУК КОРСАРОВ",
   "ОСЬМИНОГ-ШУЛЕР",
   "РАЗВИЛКА ТЕЧЕНИЙ",
@@ -85,17 +91,23 @@ export const SHOP_NAMES = ["ТОРГОВЕЦ", "ЛАВКА ГЛУБИН", "ПО�
 /** Имена элитных узлов-испытаний. */
 export const CHALLENGE_NAMES = ["ИСПЫТАНИЕ", "АРЕНА БЕЗДНЫ", "ЛОГОВО СТРАЖА", "ЦИХЛИДА-ХИЩНИК"]
 
-/** Имена тупиковых боковых карманов и отсеков станции «СФЕРА-1080». */
-export const SIDE_POCKET_NAMES = [
-  "ОТСЕК СХРОНА",
+/** Имена тайников и схронов станции «СФЕРА-1080» (малые узлы 28x28). */
+export const CACHE_NAMES = ["ОТСЕК СХРОНА", "СКЛАДСКОЙ КАРМАН", "СЕКРЕТНЫЙ ШЛЮЗ"]
+
+/** Имена квестов-ответвлений (малые узлы 32x32). */
+export const QUEST_NAMES = [
   "ТЕХНИЧЕСКИЙ ШЛЮЗ",
   "ЛАБОРАТОРИЯ",
-  "СКЛАДСКОЙ КАРМАН",
   "ТУПИКОВЫЙ КОРРИДОР",
   "КАРМАН БЕЗДНЫ",
   "ОТВЕТВЛЕНИЕ",
-  "СЕКРЕТНЫЙ ШЛЮЗ",
 ]
+
+/** Имена древних алтарей станции (малые узлы 36x36). */
+export const ALTAR_NAMES = ["АЛТАРЬ БЕЗДНЫ", "ДРЕВНИЙ АЛТАРЬ"]
+
+/** Имена тупиковых боковых карманов и отсеков станции «СФЕРА-1080». */
+export const SIDE_POCKET_NAMES = [...CACHE_NAMES, ...QUEST_NAMES]
 
 /**
  * Тексты событий-телепортов (подводная тематика); плейсхолдер {place}
@@ -188,19 +200,40 @@ export function generateCampaignMap(seedIn: number, tiers = MAP_TIERS): Campaign
         const hostId = perTierMain[t - 1][Math.floor(rng() * perTierMain[t - 1].length)]
         const pocketId = id++
         const roll = rng()
-        const isShop = t >= 4 && roll < 0.2
-        const isChallenge = !isShop && t >= 3 && roll < 0.45
-        const isEvent = !isShop && !isChallenge && roll < 0.7
-        const challenge = isChallenge
-          ? createCampaignChallenge(seed + pocketId * 7919, t)
-          : undefined
-        const name = isShop
-          ? SHOP_NAMES[Math.floor(rng() * SHOP_NAMES.length)]
-          : isEvent
-            ? GENERAL_EVENT_NAMES[Math.floor(rng() * GENERAL_EVENT_NAMES.length)]
-            : isChallenge
-              ? CHALLENGE_NAMES[Math.floor(rng() * CHALLENGE_NAMES.length)]
-              : SIDE_POCKET_NAMES[Math.floor(rng() * SIDE_POCKET_NAMES.length)]
+        let isShop = false
+        let isChallenge = false
+        let isEvent = false
+        let isCache = false
+        let isQuest = false
+        let isAltar = false
+        let challenge: CampaignChallenge | undefined
+        let name = ""
+
+        if (roll < 0.35 || t < 3) {
+          // Схрон / Тайник: 28x28 малый узел (на ранних ярусах всегда схрон)
+          isCache = true
+          challenge = createCacheChallenge(seed + pocketId * 7919, t)
+          name = CACHE_NAMES[Math.floor(rng() * CACHE_NAMES.length)]
+        } else if (roll < 0.65) {
+          // Квест-ответвление: 32x32 малый узел с особыми условиями боя (с яруса 3)
+          isQuest = true
+          isChallenge = true
+          challenge = createQuestChallenge(seed + pocketId * 7919, t)
+          name = QUEST_NAMES[Math.floor(rng() * QUEST_NAMES.length)]
+        } else if (roll < 0.85) {
+          // Древний Алтарь: 36x36 малый узел жертвоприношения
+          isAltar = true
+          isEvent = true
+          name = ALTAR_NAMES[Math.floor(rng() * ALTAR_NAMES.length)]
+        } else if (t >= 4) {
+          // Магазин контрабандиста
+          isShop = true
+          name = SHOP_NAMES[Math.floor(rng() * SHOP_NAMES.length)]
+        } else {
+          isCache = true
+          challenge = createCacheChallenge(seed + pocketId * 7919, t)
+          name = CACHE_NAMES[Math.floor(rng() * CACHE_NAMES.length)]
+        }
 
         nodes.push({
           id: pocketId,
@@ -212,6 +245,9 @@ export function generateCampaignMap(seedIn: number, tiers = MAP_TIERS): Campaign
           isShop,
           isChallenge,
           isSidePocket: true,
+          isCache,
+          isQuest,
+          isAltar,
           challenge,
           name,
         })

@@ -212,9 +212,9 @@ describe("MapScreen: маршрут события кампании", () => {
       <MapScreen hud={hud} onMapNode={() => {}} onEventDismiss={() => {}} onMenu={() => {}} />
     )
 
-    // Увеличенные размеры узлов (h-11 w-11 / h-14 w-14)
-    expect(html).toContain("h-11 w-11 sm:h-12 sm:w-12")
-    expect(html).toContain("h-14 w-14 sm:h-16 sm:w-16")
+    // Иерархия размеров узлов: боевые 48x48 px (h-12 w-12), боссы 64x64 px (h-16 w-16)
+    expect(html).toContain("h-12 w-12 sm:h-12 sm:w-12")
+    expect(html).toContain("h-16 w-16 sm:h-16 sm:w-16")
     // Форма со скругленными гранями технологичной пиктограммы
     expect(html).toContain("rounded-2xl")
     // Пиктограмма обычного боевого узла в легенде и узлах
@@ -518,5 +518,114 @@ describe("MapScreen: маршрут события кампании", () => {
     // Плашка свободного возврата назад в зачищенный сектор
     expect(html).toContain("ВОЗВРАТ")
     expect(html).toContain("border-emerald-400")
+  })
+
+  it("T-080: отображает визуальную иерархию узлов (магистраль 48x48, босс 64x64, квест 32x32, схрон 28x28, алтарь 36x36) и пунктирные линии ответвлений", () => {
+    const nodes = [
+      { id: 0, tier: 0, x: 0.1, y: 0.5, isBoss: false, isEvent: false, name: "СТАРТ" },
+      { id: 1, tier: 1, x: 0.3, y: 0.3, isBoss: false, isEvent: false, name: "МАГИСТРАЛЬ" },
+      {
+        id: 2,
+        tier: 1,
+        x: 0.3,
+        y: 0.7,
+        isBoss: false,
+        isEvent: false,
+        isSidePocket: true,
+        isCache: true,
+        name: "ОТСЕК СХРОНА",
+      },
+      {
+        id: 3,
+        tier: 2,
+        x: 0.5,
+        y: 0.2,
+        isBoss: false,
+        isEvent: false,
+        isSidePocket: true,
+        isQuest: true,
+        isChallenge: true,
+        name: "АРЕНА КВЕСТА",
+      },
+      {
+        id: 4,
+        tier: 2,
+        x: 0.5,
+        y: 0.8,
+        isBoss: false,
+        isEvent: true,
+        isSidePocket: true,
+        isAltar: true,
+        name: "АЛТАРЬ БЕЗДНЫ",
+      },
+      { id: 5, tier: 3, x: 0.8, y: 0.5, isBoss: true, isEvent: false, name: "БОСС" },
+    ]
+    const edges = [
+      { from: 0, to: 1 },
+      { from: 0, to: 2 },
+      { from: 1, to: 3 },
+      { from: 1, to: 4 },
+      { from: 1, to: 5 },
+    ]
+
+    const hud = {
+      map: {
+        seed: 42,
+        tiers: 4,
+        nodes,
+        edges,
+        startId: 0,
+        bossId: 5,
+        playerId: 0,
+        visited: [0],
+        visible: [0, 1, 2, 3, 4, 5],
+        navigable: [1, 2],
+        minibosses: {},
+      },
+      score: 0,
+      lives: 3,
+      best: 0,
+      coins: 0,
+      phase: "map",
+    } as unknown as HudData
+
+    const html = renderToStaticMarkup(
+      <MapScreen hud={hud} onMapNode={() => {}} onEventDismiss={() => {}} onMenu={() => {}} />
+    )
+
+    // Босс сектора: 64x64 px (h-16 w-16)
+    expect(html).toContain('data-node-type="boss"')
+    expect(html).toContain("h-16 w-16 sm:h-16 sm:w-16")
+
+    // Магистральный боевой узел: 48x48 px (h-12 w-12)
+    expect(html).toContain('data-node-type="combat"')
+    expect(html).toContain("h-12 w-12 sm:h-12 sm:w-12")
+
+    // Схрон / тайник: 28x28 px (h-7 w-7), изумрудный чип
+    expect(html).toContain('data-node-type="cache"')
+    expect(html).toContain("h-7 w-7 sm:h-7 sm:w-7")
+    expect(html).toContain("rounded-md")
+
+    // Квест-ответвление: 32x32 px (h-8 w-8), янтарный ромб
+    expect(html).toContain('data-node-type="quest"')
+    expect(html).toContain("h-8 w-8 sm:h-8 sm:w-8")
+    expect(html).toContain("rotate-45")
+
+    // Древний Алтарь: 36x36 px (h-9 w-9), обелиск
+    expect(html).toContain('data-node-type="altar"')
+    expect(html).toContain("h-9 w-9 sm:h-9 sm:w-9")
+    expect(html).toContain("rounded-xl")
+
+    // Линии связи: магистральные 3 px solid, боковые ответвления 1.5 px dashed
+    expect(html).toContain('data-testid="main-spine-line"')
+    expect(html).toContain('stroke-width="3"')
+    expect(html).toContain('data-testid="side-branch-line"')
+    expect(html).toContain('stroke-width="1.5"')
+    expect(html).toContain('stroke-dasharray="2.5 2"')
+
+    // Легенда содержит обозначения для всех новых видов
+    expect(html).toContain("КВЕСТ-ВЕТКА")
+    expect(html).toContain("СХРОН (30с)")
+    expect(html).toContain("АЛТАРЬ")
   })
 })

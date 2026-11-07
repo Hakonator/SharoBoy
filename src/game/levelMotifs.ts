@@ -147,3 +147,48 @@ export function generateMotifSpec(seedIn: number, tier: number, speed: number): 
 }
 
 export const LEVEL_MOTIF_NAMES: readonly string[] = MOTIFS.map((motif) => motif.name)
+
+/**
+ * Спецификация блиц-комнаты тайника/схрона:
+ * В центре арены располагается укрепленный сейф-контейнер, окруженный защитным контуром.
+ */
+export function generateCacheSpec(seedIn: number, tier: number, speed = 420): MotifSpec {
+  const rng = mulberry32(seedIn | 0 || 1)
+  const points: Point[] = []
+
+  // Центральный контейнер (4 ключевых блока сейфа)
+  points.push({ x: -0.38, y: 3.2 }, { x: 0.38, y: 3.2 }, { x: -0.38, y: 3.8 }, { x: 0.38, y: 3.8 })
+
+  // Внутренний периметр замка (8 защитных блоков)
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2
+    points.push({ x: Math.cos(a) * 1.35, y: 3.5 + Math.sin(a) * 1.35 })
+  }
+
+  // Внешние защитные створки шлюза
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < 3; row++) {
+      points.push({ x: side * 2.4, y: 2.5 + row * 1.0 })
+    }
+  }
+
+  return {
+    name: "СХРОН",
+    speed: speed * (1 + Math.min(0.1, tier * 0.002)),
+    seed: seedIn | 0 || 1,
+    motif: true,
+    layout: points.map((p, i) => {
+      const isCore = i < 4
+      const rx = (0.26 + rng() * 0.03) * (isCore ? 1.2 : 1)
+      return {
+        x: p.x,
+        y: p.y,
+        rx,
+        ry: isCore ? rx * 1.2 : rx,
+        hp: isCore ? (tier > 6 ? 3 : 2) : 1,
+        bomb: false,
+        splits: false,
+      }
+    }),
+  }
+}

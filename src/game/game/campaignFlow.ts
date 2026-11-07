@@ -3,7 +3,7 @@ import { bossPhasesFor, fixedVariant, pickBossVariant } from "../bossVariants"
 import { getBossTransmission } from "../bossDialogs"
 import { minibossHpFor, rollMinibossLive } from "../minibosses"
 import { LEVELS } from "../levels"
-import { generateMotifSpec } from "../levelMotifs"
+import { generateMotifSpec, generateCacheSpec } from "../levelMotifs"
 import {
   generateCampaignMap,
   EVENT_TEXTS,
@@ -415,8 +415,8 @@ export function startMapBattle(g: Game, node: CampaignNode) {
   g.bossTransmissionTimer = 0
   g.activeSpec = nodeSpecFor(g, node)
   buildFromSpec(g, g.activeSpec)
-  // Минибоссы: случайный ролл с pity-системой, в узлах-испытаниях минибосс гарантирован!
-  let rolled = rollMinibossLive(g.minibossPity)
+  // Минибоссы: случайный ролл с pity-системой; в тайниках блица минибоссы исключены, в узлах-испытаниях минибосс гарантирован!
+  let rolled = node.isCache ? { kinds: [], pity: g.minibossPity } : rollMinibossLive(g.minibossPity)
   if (node.isChallenge && rolled.kinds.length === 0) {
     rolled = { kinds: ["fish"], pity: 0 }
   }
@@ -432,17 +432,26 @@ export function startMapBattle(g: Game, node: CampaignNode) {
     const hp = node.isChallenge ? Math.round(baseHp * 1.3) : baseHp
     addMiniboss(g, kind, hp)
   }
-  if (node.isChallenge && node.challenge) {
+  if ((node.isChallenge || node.isCache) && node.challenge) {
     g.activeChallenge = initActiveChallenge(node.challenge, rolled.kinds.length)
   } else {
     g.activeChallenge = null
   }
-  const label = node.isChallenge ? `🎯 ИСПЫТАНИЕ: ${node.challenge?.title ?? node.name}` : node.name
+  const label = node.isCache
+    ? `💰 СХРОН: БЛИЦ-ВЗЛОМ ЗА 30 СЕК`
+    : node.isQuest
+      ? `🎯 КВЕСТ: ${node.challenge?.title ?? node.name}`
+      : node.isChallenge
+        ? `🎯 ИСПЫТАНИЕ: ${node.challenge?.title ?? node.name}`
+        : node.name
   launchNodeBattle(g, label)
 }
 
-/** Раскладка обычного узла: авторские уровни по кругу (босс исключён). */
+/** Раскладка обычного узла: авторские уровни по кругу (босс исключён); для схронов — сейф-контейнер. */
 export function nodeSpecFor(g: Game, node: CampaignNode): LevelSpec {
+  if (node.isCache) {
+    return generateCacheSpec(g.campaignSeed + node.id * 7919, node.tier + 1)
+  }
   const speed = Math.min(650, 380 + node.tier * 7)
   return generateMotifSpec(g.campaignSeed + node.id * 7919, node.tier + 1, speed)
 }

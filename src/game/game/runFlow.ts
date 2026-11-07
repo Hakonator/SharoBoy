@@ -21,7 +21,7 @@ import {
   isEndlessMutationId,
 } from "../endlessMutations"
 import { gainEndlessXp, openLevelUpDraft } from "../endlessXp"
-import { recordChallengeBallLost } from "../campaignChallenges"
+import { recordChallengeBallLost, recordChallengeShieldLost } from "../campaignChallenges"
 import { recordQuestProgress } from "../dailyQuests"
 import { isAbsoluteBulwarkActive } from "../synergies"
 import { triggerHaptic } from "../haptics"
@@ -366,15 +366,22 @@ export function onLevelCleared(g: Game) {
         : Math.round(15 * veinMult)
 
       if (isSuccess) {
-        // Успешное прохождение квеста-испытания!
+        // Успешный взлом схрона / прохождение испытания!
         addMetaCrystals(g, meta!)
         g.addCrystals(crystals)
+        if (challenge.def.kind === "blitz_cache") {
+          addCoins(g, 150)
+        }
         if (g.shield < 3) g.shield++
+        const popupText =
+          challenge.def.kind === "blitz_cache"
+            ? `СХРОН ВЗЛОМАН! +${meta} 💠 +${crystals} 💎 +150 🪙`
+            : `ИСПЫТАНИЕ ПРОЙДЕНО! +${meta} 💠 +${crystals} 💎`
         g.fx.popups.push({
           x: g.w / 2,
           y: g.h * 0.46,
-          text: `ИСПЫТАНИЕ ПРОЙДЕНО! +${meta} 💠 +${crystals} 💎`,
-          color: "#38bdf8",
+          text: popupText,
+          color: challenge.def.kind === "blitz_cache" ? "#34d399" : "#38bdf8",
           t: 0,
           size: 24,
         })
@@ -382,10 +389,14 @@ export function onLevelCleared(g: Game) {
       } else {
         // Испытание провалено
         g.addCrystals(crystals)
+        const popupText =
+          challenge.def.kind === "blitz_cache"
+            ? `СХРОН ЗАБЛОКИРОВАН! +${crystals} 💎`
+            : `ИСПЫТАНИЕ ПРОВАЛЕНО! +${crystals} 💎`
         g.fx.popups.push({
           x: g.w / 2,
           y: g.h * 0.48,
-          text: `ИСПЫТАНИЕ ПРОВАЛЕНО! +${crystals} 💎`,
+          text: popupText,
           color: "#f87171",
           t: 0,
           size: 20,
@@ -393,8 +404,16 @@ export function onLevelCleared(g: Game) {
         g.sfx.levelClear()
       }
       g.activeChallenge = null
+      const screenTitle =
+        challenge.def.kind === "blitz_cache"
+          ? isSuccess
+            ? "СХРОН УСПЕШНО ВЗЛОМАН!"
+            : "ТАЙНИК ЗАБЛОКИРОВАН"
+          : isSuccess
+            ? "ИСПЫТАНИЕ ПРОЙДЕНО!"
+            : "ИСПЫТАНИЕ ЗАВЕРШЕНО"
       showIntermediateScore(g, () => enterMapView(g), {
-        title: isSuccess ? "ИСПЫТАНИЕ ПРОЙДЕНО!" : "ИСПЫТАНИЕ ЗАВЕРШЕНО",
+        title: screenTitle,
         crystals,
         metaCrystals: meta,
       })
@@ -754,6 +773,7 @@ export function loseLife(g: Game) {
     return
   }
   if (g.activeChallenge) {
+    recordChallengeShieldLost(g.activeChallenge)
     recordChallengeBallLost(g.activeChallenge, () => {
       g.fx.popups.push({
         x: g.w / 2,

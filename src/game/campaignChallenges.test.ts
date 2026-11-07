@@ -3,7 +3,10 @@ import { describe, it, expect, vi } from "vitest"
 import {
   CHALLENGE_FULL_POOL_TIER,
   CHALLENGE_KINDS,
+  QUEST_CHALLENGE_KINDS,
   createCampaignChallenge,
+  createQuestChallenge,
+  createCacheChallenge,
   formatChallengeHud,
   initActiveChallenge,
   isCollectiveChallenge,
@@ -12,6 +15,8 @@ import {
   recordChallengeChain,
   recordChallengeCrit,
   recordChallengePower,
+  recordChallengeCombo,
+  recordChallengeShieldLost,
   updateActiveChallenge,
   type ActiveChallengeState,
   type CampaignChallenge,
@@ -502,5 +507,179 @@ describe("T-053: хуки движка питают новые виды", () => 
     })
     new Physics(makePhysicsWorld([lone], hooks)).damageBlock(lone, 1)
     expect(hooks.chains).toEqual([])
+  })
+})
+
+describe("T-080: Малые узлы квестов и тайников", () => {
+  it("createQuestChallenge генерирует комбо, щит или спринт с высокими наградами", () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const quest = createQuestChallenge(seed, 6)
+      expect(QUEST_CHALLENGE_KINDS).toContain(quest.kind)
+      expect(quest.rewardCrystals).toBeGreaterThanOrEqual(60)
+      expect(quest.rewardMeta).toBe(1)
+      expect(quest.targetValue).toBeGreaterThan(0)
+    }
+
+    // На поздних ярусах награда мета-кристаллами возрастает
+    const lateQuest = createQuestChallenge(123, 18)
+    expect(lateQuest.rewardMeta).toBe(2)
+  })
+
+  it("createCacheChallenge генерирует 30-секундный блиц-тайник со щедрыми ресурсами", () => {
+    const cache = createCacheChallenge(777, 10)
+    expect(cache.kind).toBe("blitz_cache")
+    expect(cache.targetValue).toBe(30)
+    expect(cache.title).toBe("БЛИЦ-ВЗЛОМ СХРОНА")
+    expect(cache.rewardCrystals).toBeGreaterThanOrEqual(80)
+    expect(cache.rewardMeta).toBe(2)
+
+    const lateCache = createCacheChallenge(777, 20)
+    expect(lateCache.rewardMeta).toBe(3)
+  })
+
+  it("recordChallengeCombo обновляет прогресс и фиксирует выполнение при достижении цели", () => {
+    const active = initActiveChallenge({
+      kind: "combo_keeper",
+      title: "СЕРИЯ КОМБО",
+      description: "Удержите серию комбо не менее 15 ударов",
+      targetValue: 15,
+      rewardCrystals: 65,
+      rewardMeta: 1,
+    })
+
+    const onWin = vi.fn()
+    recordChallengeCombo(active, 5, onWin)
+    expect(active.progress).toBe(5)
+    expect(active.completed).toBe(false)
+    expect(onWin).not.toHaveBeenCalled()
+
+    // Снижение комбо не ухудшает уже достигнутый рекорд испытания
+    recordChallengeCombo(active, 2, onWin)
+    expect(active.progress).toBe(5)
+
+    // Достижение цели 15 ударов
+    recordChallengeCombo(active, 15, onWin)
+    expect(active.progress).toBe(15)
+    expect(active.completed).toBe(true)
+    expect(onWin).toHaveBeenCalledTimes(1)
+
+    // Превышение цели повторный вызов не провоцирует
+    recordChallengeCombo(active, 20, onWin)
+    expect(onWin).toHaveBeenCalledTimes(1)
+  })
+
+  it("recordChallengeShieldLost сбивает испытание shield_protect", () => {
+    const active = initActiveChallenge({
+      kind: "shield_protect",
+      title: "НЕПРОБИВАЕМЫЙ ЩИТ",
+      description: "Зачистите сектор без потери щита",
+      targetValue: 1,
+      rewardCrystals: 70,
+      rewardMeta: 1,
+    })
+
+    expect(active.progress).toBe(1)
+    expect(active.failed).toBe(false)
+
+    const onFail = vi.fn()
+    recordChallengeShieldLost(active, onFail)
+    expect(active.failed).toBe(true)
+    expect(active.progress).toBe(0)
+    expect(onFail).toHaveBeenCalledTimes(1)
+
+    // Повторный сброс щита не вызывает колбэк повторно
+    recordChallengeShieldLost(active, onFail)
+    expect(onFail).toHaveBeenCalledTimes(1)
+  })
+
+  it("recordChallengeBallLost сбивает испытания shield_protect и blitz_cache", () => {
+    const shieldActive = initActiveChallenge({
+      kind: "shield_protect",
+      title: "ЩИТ",
+      description: "ЩИТ",
+      targetValue: 1,
+      rewardCrystals: 70,
+      rewardMeta: 1,
+    })
+    const cacheActive = initActiveChallenge({
+      kind: "blitz_cache",
+      title: "СХРОН",
+      description: "СХРОН",
+      targetValue: 30,
+      rewardCrystals: 80,
+      rewardMeta: 2,
+    })
+
+    const onFailShield = vi.fn()
+    recordChallengeBallLost(shieldActive, onFailShield)
+    expect(shieldActive.failed).toBe(true)
+    expect(onFailShield).toHaveBeenCalledTimes(1)
+
+    const onFailCache = vi.fn()
+    recordChallengeBallLost(cacheActive, onFailCache)
+    expect(cacheActive.failed).toBe(true)
+    expect(onFailCache).toHaveBeenCalledTimes(1)
+  })
+
+  it("updateActiveChallenge для blitz_cache отсчитывает 30 секунд и проваливает по таймеру", () => {
+    const active = initActiveChallenge({
+      kind: "blitz_cache",
+      title: "СХРОН",
+      description: "СХРОН",
+      targetValue: 30,
+      rewardCrystals: 80,
+      rewardMeta: 2,
+    })
+
+    const onSurviveWin = vi.fn()
+    const onTimeExpired = vi.fn()
+
+    updateActiveChallenge(active, 15, { onSurviveWin, onTimeExpired })
+    expect(active.progress).toBe(15)
+    expect(active.failed).toBe(false)
+    expect(onTimeExpired).not.toHaveBeenCalled()
+
+    updateActiveChallenge(active, 16, { onSurviveWin, onTimeExpired })
+    expect(active.failed).toBe(true)
+    expect(onTimeExpired).toHaveBeenCalledTimes(1)
+  })
+
+  it("formatChallengeHud формирует корректные снимки для combo_keeper, shield_protect и blitz_cache", () => {
+    const comboActive = initActiveChallenge({
+      kind: "combo_keeper",
+      title: "СЕРИЯ",
+      description: "СЕРИЯ",
+      targetValue: 15,
+      rewardCrystals: 65,
+      rewardMeta: 1,
+    })
+    comboActive.progress = 10
+    const comboHud = formatChallengeHud(comboActive)
+    expect(comboHud.statusText).toContain("10 / 15")
+    expect(comboHud.progressRatio).toBeCloseTo(10 / 15)
+
+    const shieldActive = initActiveChallenge({
+      kind: "shield_protect",
+      title: "ЩИТ",
+      description: "ЩИТ",
+      targetValue: 1,
+      rewardCrystals: 70,
+      rewardMeta: 1,
+    })
+    const shieldHud = formatChallengeHud(shieldActive)
+    expect(shieldHud.statusText).toContain("ЩИТ ЦЕЛ")
+    expect(shieldHud.progressRatio).toBe(1)
+
+    const cacheActive = initActiveChallenge({
+      kind: "blitz_cache",
+      title: "СХРОН",
+      description: "СХРОН",
+      targetValue: 30,
+      rewardCrystals: 80,
+      rewardMeta: 2,
+    })
+    cacheActive.progress = 12.5
+    const cacheHud = formatChallengeHud(cacheActive)
+    expect(cacheHud.statusText).toContain("17.5")
   })
 })

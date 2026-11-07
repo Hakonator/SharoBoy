@@ -569,6 +569,67 @@ export function IconCombat({ className = "h-4 w-4" }: { className?: string }) {
   )
 }
 
+/** Малый узел тайника/схрона (28x28): изумрудный микро-чип контейнера */
+export function IconCache({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} fill="none" aria-hidden>
+      <rect x="4" y="4" width="12" height="12" rx="2" stroke="#34d399" strokeWidth="1.5" />
+      <path
+        d="M7 4V2M10 4V2M13 4V2M7 16v2M10 16v2M13 16v2M4 7H2M4 10H2M4 13H2M16 7h2M16 10h2M16 13h2"
+        stroke="#34d399"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+      <rect
+        x="7.5"
+        y="7.5"
+        width="5"
+        height="5"
+        rx="1"
+        fill="#34d399"
+        fillOpacity="0.45"
+        stroke="#6ee7b7"
+        strokeWidth="1"
+      />
+    </svg>
+  )
+}
+
+/** Квест-ответвление (32x32): янтарный ромб со звездой испытания */
+export function IconQuest({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} fill="none" aria-hidden>
+      <path d="M10 2.5 L17.5 10 L10 17.5 L2.5 10 Z" stroke="#fbbf24" strokeWidth="1.5" />
+      <circle cx="10" cy="10" r="2.2" fill="#f59e0b" />
+      <path d="M10 6.5v7M6.5 10h7" stroke="#fef3c7" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/** Древний алтарь (36x36): обелиск жертвоприношения */
+export function IconAltar({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} fill="none" aria-hidden>
+      <path
+        d="M7 17.5h6M5 17.5l2-11 3-3 3 3 2 11H5z"
+        stroke="#c084fc"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <circle cx="10" cy="9" r="1.5" fill="#e879f9" />
+      <line
+        x1="10"
+        y1="12"
+        x2="10"
+        y2="15"
+        stroke="#c084fc"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
 export function IconChevron() {
   return (
     <svg
