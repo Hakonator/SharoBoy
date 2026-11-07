@@ -1,8 +1,37 @@
 # Agent State
 
-**Последнее обновление**: 2026-11-07 (Сборка 385 выкачена на GitHub Pages — пауза игрового мира во время драфта мутаторов AD-062)
+**Последнее обновление**: 2026-11-07 (Коммит f78bfc6: T-073 Механика опыта биогеля, чистый старт и драфт Level Up в Endless Mode)
 
-**ВЫКАЧЕНО (07.11.2026) — сборка 385 (AD-062: Пауза игрового мира во время драфта мутаторов):**
+**СДЕЛАНО (07.11.2026) — Механика опыта биогеля и HUD-полоса уровня (T-073, Vampire Survivors Core):**
+
+1. **Модуль RPG-прогрессии опыта `src/game/endlessXp.ts`:**
+   - Интерфейс `EndlessXpState`: `{ level, currentXp, requiredXp, totalXp }`.
+   - Прогрессивная степенная кривая опыта: $XP_{req}(lvl) = \text{Math.round}(60 + 40 \cdot lvl + 15 \cdot lvl^{1.4})$ (Ур 1: 115, Ур 2: 180, Ур 3: 250, Ур 5: 403, Ур 10: 837).
+   - Расчёт опыта за разрушение блоков `getBlockDestructionXp(tier)`: $+10$ XP (тир 1), $+15$ XP (тир 2), $+20$ XP (тир 3).
+   - Начисление опыта `gainEndlessXp(g, amount)`: перенос избыточного опыта на следующий уровень, всплывающий попап `НОВЫЙ УРОВЕНЬ! [X] 🧬`, звук `sfx.power()`, очередь множественных левелапов `endlessPendingLevelUps`.
+2. **Чистый лист на старте Endless (`src/game/game/modes.ts`):**
+   - В `startEndless(g)` исключены купленные мета-апгрейды магазина: гарантирован старт с 3 жизнями, 0 щитов, множитель ракетки 1.0x, лазер и магнит выключены.
+   - Баннер старта: `«ВЫЖИВАНИЕ В БЕЗДНЕ — УРОВЕНЬ 1»`.
+   - Полная очистка состояния опыта в `toMenu` и `resetRun`.
+3. **Интеграция с физикой и нанесением урона (`hosts.ts`, `physics.ts`, `destruction.ts`, `minibossRuntime.ts`, `runFlow.ts`):**
+   - $+1$ XP за каждую единицу фактического урона по блокам через новый хук `onBlockDamage(dmg, block)`.
+   - Бонусный опыт за разрушение блоков через `onBlockDestroyed(tier)`.
+   - $+1$ XP за урон по минибоссам и боссам, бонус $+40$ XP за убийство минибосса, $+100$ XP за босса.
+4. **Тактическая пауза и модалка «Синтез Мутаций» (`WaveDraftModal.tsx`, `runFlow.ts`):**
+   - `WaveDraftModal` поддерживает кастомные заголовки `title`, подзаголовки `subtitle` и бейдж `level`: `🧬 СИНТЕЗ МУТАЦИЙ // УРОВЕНЬ X`.
+   - `pickWaveDraft` обрабатывает очередь левелапов (`g.endlessPendingLevelUps`) без мигания игрового мира и возвращает `boolean` для надёжной интеграции.
+5. **Неоновая полоса биогеля в HUD (`src/ui/screens/hud.tsx`):**
+   - Рендерится при `inGame && hud.mode === 'endless' && hud.endlessXp`.
+   - Бейдж `🧬 УР. {hud.endlessXp.level}`, плавный градиент `from-cyan-400 via-mint to-purple-400`, счётчик `{currentXp} / {requiredXp} XP`.
+   - Добавлены `data-testid`: `endless-xp-bar`, `endless-xp-level`, `endless-xp-progress`, `endless-xp-text`.
+6. **Качество и тестирование:**
+   - Создан `src/game/endlessXp.test.ts` (17 тестов).
+   - Расширены `WaveDraftModal.test.tsx` (4 теста) и `hud.test.tsx` (10 тестов).
+   - 96 тестовых файлов / **1019 тестов** — 100% pass.
+   - TypeScript `tsc --noEmit`, ESLint, Prettier, Vite production build — 100% чистые.
+   - Зафиксирован коммит: `f78bfc6`.
+
+**ВЫКАЧЕНО РАНЕЕ (07.11.2026) — сборка 385 (AD-062: Пауза игрового мира во время драфта мутаторов):**
 
 - Пуш `beta`: коммит `f0f00f3`.
 - Workflow run: `Deploy to GitHub Pages #385` (success, id: 42351417756).
