@@ -31,6 +31,7 @@ import type {
   CampaignEventData,
   CampaignShopItem,
   CampaignShopState,
+  EndlessXpState,
   IntermediateScoreData,
   MinibossCreature,
   RunScoreBreakdown,
@@ -382,6 +383,10 @@ export class Game {
   draftModifiers: CampaignModifierId[] = []
   /** Открытый выбор мутатора после боссовой волны (UI-модалка). */
   waveDraft: WaveDraftData | null = null
+  /** Состояние опыта биогеля в бесконечном режиме («Выживание в Бездне», T-073). */
+  endlessXp: EndlessXpState | null = null
+  /** Очередь нераскрытых повышений уровней (если игрок набрал сразу несколько). */
+  endlessPendingLevelUps = 0
   /** Сид забега для детерминированного черновика (фиксируется на старте). */
   draftSeed = 0
   /** Волна, для которой выбор уже выдан (защита от повторного открытия). */
@@ -644,8 +649,8 @@ export class Game {
     pushHud(this)
   }
   /** Выбор мутатора в черновике бесконечного режима (T-056); null — пропустить. */
-  pickWaveDraft(pick: CampaignModifierId | null) {
-    pickWaveDraft(this, pick)
+  pickWaveDraft(pick: CampaignModifierId | null): boolean {
+    return pickWaveDraft(this, pick)
   }
   launch() {
     launch(this)

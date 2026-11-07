@@ -25,6 +25,7 @@ import {
   isThunderBladeActive,
 } from "../synergies"
 import { triggerHaptic } from "../haptics"
+import { gainEndlessXp, getBlockDestructionXp } from "../endlessXp"
 
 import { addCoins } from "./progress"
 import { pushHud } from "./hudSync"
@@ -435,6 +436,9 @@ export function makePhysicsHost(g: Game): PhysicsWorld {
     dropPower: (x, y) => g.powersSys.dropPower(x, y),
     damageBoss: (dmg, fromWeapon, isCrit) => {
       g.bossSys.damage(dmg, fromWeapon, isCrit)
+      if (g.mode === "endless" && g.endlessXp) {
+        gainEndlessXp(g, Math.max(1, Math.round(dmg)))
+      }
       if (isCrit) {
         g.runCritHits++
         triggerHaptic("heavy", g.settings?.haptics)
@@ -454,7 +458,12 @@ export function makePhysicsHost(g: Game): PhysicsWorld {
         }
       }
     },
-    damageMiniboss: (dmg, block) => damageMiniboss(g, dmg, block),
+    damageMiniboss: (dmg, block) => {
+      damageMiniboss(g, dmg, block)
+      if (g.mode === "endless" && g.endlessXp) {
+        gainEndlessXp(g, Math.max(1, Math.round(dmg)))
+      }
+    },
     onBombHitPaddle: () => onBombHitPaddle(g),
     chargedBounceActive: () =>
       Boolean(
@@ -534,10 +543,18 @@ export function makePhysicsHost(g: Game): PhysicsWorld {
         pushHud(g)
       }
     },
-    onBlockDestroyed: () => {
+    onBlockDamage: (dmg, _block) => {
+      if (g.mode === "endless" && g.endlessXp) {
+        gainEndlessXp(g, Math.max(1, Math.round(dmg)))
+      }
+    },
+    onBlockDestroyed: (tier = 1) => {
       g.runBlocksDestroyed++
       // Задания дня: счётчик общий с разбитыми блоками (T-059).
       recordQuestProgress({ blocksDestroyed: 1 })
+      if (g.mode === "endless" && g.endlessXp) {
+        gainEndlessXp(g, getBlockDestructionXp(tier))
+      }
     },
     /** Цепная мастер: один каскад = один шаг испытания, независимо от числа блоков. */
     onChainDetonation: () => {
@@ -684,6 +701,11 @@ export function makeWeaponsHost(g: Game): WeaponsWorld {
     fx: g.fx,
     sfx: g.sfx,
     damageBlock: (b, dmg) => g.physics.damageBlock(b, dmg),
-    damageBoss: (dmg, fromWeapon) => g.bossSys.damage(dmg, fromWeapon),
+    damageBoss: (dmg, fromWeapon) => {
+      g.bossSys.damage(dmg, fromWeapon)
+      if (g.mode === "endless" && g.endlessXp) {
+        gainEndlessXp(g, Math.max(1, Math.round(dmg)))
+      }
+    },
   }
 }

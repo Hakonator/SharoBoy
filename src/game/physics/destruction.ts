@@ -71,6 +71,7 @@ export function damageBlock(
   const finishingSpin = b.spinDeathT === 0
   if (dmg === 0 && !finishingSpin) return
   if (b.spinDeathT !== undefined && !finishingSpin) return
+  const actualDmg = finishingSpin ? Math.max(1, b.hp) : Math.min(b.hp, Math.max(1, dmg))
   if (finishingSpin) {
     b.spinDeathT = undefined
     b.hp = 0
@@ -78,6 +79,7 @@ export function damageBlock(
     b.hp -= dmg
   }
   b.flash = 1
+  g.onBlockDamage?.(actualDmg, b)
   const pan = clamp((b.x / g.w) * 2 - 1, -0.85, 0.85)
   if (b.hp > 0) {
     g.sfx.brick(b.tier, pan, g.combo)
@@ -118,7 +120,7 @@ export function damageBlock(
     }
   }
   b.dead = true
-  g.onBlockDestroyed?.()
+  g.onBlockDestroyed?.(b.tier)
   // Если уничтожен сегмент щупальца, то уничтожаем все сегменты,
   // которые дальше от туловища (с большим номером tentacleSeg).
   if (b.isTentacle) {

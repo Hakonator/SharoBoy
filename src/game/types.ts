@@ -70,9 +70,9 @@ export interface IntermediateScoreData {
   readonly eventDescription?: string
 }
 
-/** Состояние черновика мутаторов бесконечного режима (T-056). */
+/** Состояние черновика мутаторов бесконечного режима (T-056, T-073). */
 export interface WaveDraftData {
-  /** Номер завершённой боссовой волны, после которой открыт выбор. */
+  /** Номер завершённой боссовой волны, после которой открыт выбор (или текущей волны). */
   readonly wave: number
   /** Три предлагаемых мутатора. */
   readonly options: readonly CampaignModifierId[]
@@ -80,6 +80,24 @@ export interface WaveDraftData {
   readonly taken: readonly CampaignModifierId[]
   /** Сколько выборов останется после этого, если выбрать сейчас. */
   readonly remainingPicks: number
+  /** Кастомный заголовок окна (например, "🧬 СИНТЕЗ МУТАЦИЙ // УРОВЕНЬ 2"). */
+  readonly title?: string
+  /** Подзаголовок / описание выбора. */
+  readonly subtitle?: string
+  /** Уровень игрока при Level Up черновике. */
+  readonly level?: number
+}
+
+/** Состояние опыта биогеля в бесконечном режиме («Выживание в Бездне», T-073). */
+export interface EndlessXpState {
+  /** Текущий уровень биогеля (начинается с 1). */
+  level: number
+  /** Текущий опыт на данном уровне. */
+  currentXp: number
+  /** Требуемый опыт для перехода на следующий уровень. */
+  requiredXp: number
+  /** Суммарный накопленный опыт за весь забег. */
+  totalXp: number
 }
 
 export type Phase = "menu" | "playing" | "paused" | "over" | "won" | "map"
@@ -166,6 +184,8 @@ export interface HudData {
   waveDraft?: WaveDraftData | null
   /** Мутаторы, взятые в черновике бесконечного режима (в множители не входят). */
   draftModifiers?: readonly CampaignModifierId[]
+  /** Состояние опыта биогеля в бесконечном режиме («Выживание в Бездне», T-073). */
+  endlessXp?: EndlessXpState | null
   /** Активная входящая трансляция/сообщение босса текущего уровня. */
   bossTransmission?: BossTransmissionData | null
   /** @deprecated Псевдоним для bossTransmission. */

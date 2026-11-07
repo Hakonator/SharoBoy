@@ -5,6 +5,7 @@ import { fixedVariant } from "../bossVariants"
 import type { CampaignModifierId } from "../campaignModifiers"
 import { getDailyRunInfo, markTodayDailyPlayed } from "../daily"
 import { daySeed } from "../utils"
+import { createEndlessXpState } from "../endlessXp"
 
 import { applyTrack } from "./audioControls"
 import { startCampaignMap } from "./campaignFlow"
@@ -59,19 +60,26 @@ export function startEndless(g: Game) {
      начал забег в тот же день, и не зависят от порядка кликов. */
   g.draftSeed = daySeed()
   buildWave(g, 1)
-  applyUpgrades(g)
-  if (g.tacticalModules.magnetStart) {
-    g.magnetUntil = g.time + 4 * (g.upgrades.magnet ?? 0)
-  }
-  g.laserArmed = (g.upgrades.laser ?? 0) > 0
-  g.laserArmedUntil = g.laserArmed ? Number.POSITIVE_INFINITY : 0
+  /* Чистый лист («Выживание в Бездне», T-073): купленные в меню мета-апгрейды
+     не накладываются. Игрок начинает в базовой комплектации с 3 жизнями. */
+  g.lives = 3
+  g.shield = 0
+  g.paddleWidthMult = 1
+  g.laserArmed = false
+  g.laserArmedUntil = 0
+  g.laserUntil = 0
+  g.laserWasOn = false
+  g.magnetUntil = 0
+  g.endlessXp = createEndlessXpState()
+  g.endlessPendingLevelUps = 0
+
   g.runSectorStartTime = g.time
   g.levelScoreStart = g.score
   g.levelBlocksStart = g.runBlocksDestroyed ?? 0
   serveBall(g)
   g.phase = "playing"
   applyTrack(g)
-  setBanner(g, "БЕСКОНЕЧНЫЙ РЕЖИМ — ВОЛНА 1")
+  setBanner(g, "ВЫЖИВАНИЕ В БЕЗДНЕ — УРОВЕНЬ 1")
   pushHud(g)
 }
 
@@ -245,6 +253,8 @@ export function toMenu(g: Game) {
   g.campaignModifiers = []
   g.draftModifiers = []
   g.waveDraft = null
+  g.endlessXp = null
+  g.endlessPendingLevelUps = 0
   g.activeChallenge = null
   applyTrack(g)
   g.balls = []

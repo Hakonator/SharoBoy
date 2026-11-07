@@ -77,11 +77,12 @@ export function rollDraftOptions(
  */
 export function applyDraftPick(
   taken: readonly CampaignModifierId[],
-  pick: CampaignModifierId | null | undefined
+  pick: CampaignModifierId | null | undefined,
+  maxPicks = DRAFT_MAX_PICKS
 ): CampaignModifierId[] {
   if (!pick) return [...taken]
   if (taken.includes(pick)) return [...taken]
-  if (taken.length >= DRAFT_MAX_PICKS) return [...taken]
+  if (taken.length >= maxPicks) return [...taken]
   if (!DRAFT_MODIFIER_IDS.includes(pick)) return [...taken]
   return [...taken, pick]
 }

@@ -312,4 +312,64 @@ describe("HudOverlay: кнопка быстрого пропуска уровн�
     expect(htmlZero).not.toContain("ЗАРЯЖЕНО")
     expect(htmlZero).not.toContain("ЗАРЯДКА")
   })
+
+  describe("Шкала биогеля бесконечного режима (T-073)", () => {
+    it("рендерит шкалу опыта, уровень и прогресс при hud.mode === 'endless' и активном endlessXp", () => {
+      const hud = makeHud("playing")
+      hud.mode = "endless"
+      hud.endlessXp = {
+        level: 3,
+        currentXp: 125,
+        requiredXp: 250,
+        totalXp: 420,
+      }
+
+      const html = renderToStaticMarkup(
+        <HudOverlay
+          hud={hud}
+          inGame
+          portrait={false}
+          onPause={() => {}}
+          onMute={() => {}}
+          onMusic={() => {}}
+          onMusicVolume={() => {}}
+          onSfxVolume={() => {}}
+          debug={false}
+          onDebugSkipLevel={() => {}}
+          onExitCustomMap={() => {}}
+        />
+      )
+
+      expect(html).toContain('data-testid="endless-xp-bar"')
+      expect(html).toContain('data-testid="endless-xp-level"')
+      expect(html).toContain("🧬 УР. 3")
+      expect(html).toContain('data-testid="endless-xp-text"')
+      expect(html).toContain("125 / 250 XP")
+      expect(html).toContain("width:50%")
+    })
+
+    it("не рендерит шкалу опыта в кампании или вне игры", () => {
+      const hud = makeHud("playing")
+      hud.mode = "campaign"
+      hud.endlessXp = null
+
+      const html = renderToStaticMarkup(
+        <HudOverlay
+          hud={hud}
+          inGame
+          portrait={false}
+          onPause={() => {}}
+          onMute={() => {}}
+          onMusic={() => {}}
+          onMusicVolume={() => {}}
+          onSfxVolume={() => {}}
+          debug={false}
+          onDebugSkipLevel={() => {}}
+          onExitCustomMap={() => {}}
+        />
+      )
+
+      expect(html).not.toContain('data-testid="endless-xp-bar"')
+    })
+  })
 })

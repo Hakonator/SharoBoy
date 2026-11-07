@@ -406,6 +406,46 @@ export function HudOverlay({
         </div>
       )}
 
+      {/* Бесконечный режим («Выживание в Бездне», T-073): неоновая шкала опыта биогеля */}
+      {inGame && hud.mode === "endless" && hud.endlessXp && (
+        <div
+          data-testid="endless-xp-bar"
+          className={`pointer-events-none absolute inset-x-2 z-20 flex flex-col items-center ${
+            portrait ? "top-[78px]" : "top-[68px] sm:top-[74px]"
+          }`}
+        >
+          <div className="flex w-full max-w-xl items-center gap-2 rounded-full border border-cyan-500/30 bg-abyss/85 px-3 py-1 backdrop-blur-md shadow-[0_0_15px_rgba(56,189,248,0.2)]">
+            <span
+              data-testid="endless-xp-level"
+              className="shrink-0 rounded-full border border-cyan-400/50 bg-cyan-500/20 px-2.5 py-0.5 font-display text-[11px] font-bold tracking-wider text-cyan-300 shadow-[0_0_8px_rgba(56,189,248,0.3)]"
+            >
+              🧬 УР. {hud.endlessXp.level}
+            </span>
+            <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-deep/80 border border-cyan-500/20">
+              <div
+                data-testid="endless-xp-progress"
+                className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-mint to-purple-400 transition-all duration-300 shadow-[0_0_10px_rgba(56,189,248,0.5)]"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    Math.max(
+                      0,
+                      (hud.endlessXp.currentXp / Math.max(1, hud.endlessXp.requiredXp)) * 100
+                    )
+                  )}%`,
+                }}
+              />
+            </div>
+            <span
+              data-testid="endless-xp-text"
+              className="shrink-0 font-mono text-[10px] tabular-nums text-foam/80"
+            >
+              {hud.endlessXp.currentXp} / {hud.endlessXp.requiredXp} XP
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Телефон: лента эффектов — горизонтальная полоса по центру нижнего
           края, целиком НИЖЕ ракетки (тач-отступ 110 CSS px оставляет снизу
           свободную полосу ~100 px). Десктоп — как раньше, слева внизу. */}

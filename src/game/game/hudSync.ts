@@ -187,6 +187,7 @@ export function pushHud(g: Game) {
     activeChallenge: g.activeChallenge ? formatChallengeHud(g.activeChallenge) : null,
     waveDraft: g.waveDraft,
     draftModifiers: g.draftModifiers?.length ? [...g.draftModifiers] : undefined,
+    endlessXp: g.mode === "endless" && g.endlessXp ? { ...g.endlessXp } : null,
     bossTransmission: g.bossTransmission,
     bossDialog: g.bossTransmission,
     finalBossDefeated: g.finalBossDefeated,

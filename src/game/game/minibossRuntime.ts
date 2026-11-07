@@ -18,6 +18,7 @@ import type { Block, MinibossCreature } from "../types"
 import type { MinibossKind } from "../minibosses"
 import { MINIBOSS_DUET_SHIFT } from "../minibosses"
 import { recordChallengeArmor } from "../campaignChallenges"
+import { gainEndlessXp } from "../endlessXp"
 
 import { pushHud } from "./hudSync"
 import { blockTop } from "./paddleControl"
@@ -207,6 +208,9 @@ export function killMiniboss(
     saveDefeatedMinibosses(g.defeatedMinibossKinds)
   }
   addRawScore(g, 800)
+  if (g.mode === "endless" && g.endlessXp) {
+    gainEndlessXp(g, 40)
+  }
   g.fx.popups.push({
     x: creature.dropX,
     y: creature.dropY,

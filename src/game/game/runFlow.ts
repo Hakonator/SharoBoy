@@ -5,7 +5,14 @@ import { rand, lsSet } from "../utils"
 import { nodeById } from "../campaignMap"
 import { computeRunMultipliers, hasModifier, CAMPAIGN_MODIFIERS_MAP } from "../campaignModifiers"
 import type { CampaignModifierId } from "../campaignModifiers"
-import { DRAFT_MAX_PICKS, applyDraftPick, isDraftWave, rollDraftOptions } from "../endlessDraft"
+import {
+  DRAFT_MAX_PICKS,
+  DRAFT_MODIFIER_IDS,
+  applyDraftPick,
+  isDraftWave,
+  rollDraftOptions,
+} from "../endlessDraft"
+import { gainEndlessXp, openLevelUpDraft } from "../endlessXp"
 import { recordChallengeBallLost } from "../campaignChallenges"
 import { recordQuestProgress } from "../dailyQuests"
 import { isAbsoluteBulwarkActive } from "../synergies"
@@ -36,6 +43,8 @@ export function resetRun(g: Game) {
   g.draftModifiers = []
   g.waveDraft = null
   g.draftWaveHandled = 0
+  g.endlessXp = null
+  g.endlessPendingLevelUps = 0
   g.levelScoreStart = 0
   g.levelBlocksStart = 0
   g.customWinCondition = null
@@ -159,6 +168,9 @@ export function onBossKilled(g: Game) {
   g.runBossKills++
   // Задания дня: «Казнь босса» считает победы над боссами в любом режиме (T-059).
   recordQuestProgress({ bossKills: 1 })
+  if (g.mode === "endless" && g.endlessXp) {
+    gainEndlessXp(g, 100)
+  }
   /* Победа над боссом сама по себе закрывает уровень: `updateStep` считает
      `bossDefeated` достаточным условием и не ждёт зачистки остатков арены. */
   g.bossDefeated = true
@@ -469,7 +481,8 @@ export function openWaveDraft(g: Game, clearedWave = g.wave): boolean {
 export function pickWaveDraft(g: Game, pick: CampaignModifierId | null): boolean {
   if (!g.waveDraft) return false
   const before = g.draftModifiers ?? []
-  const after = applyDraftPick(before, pick)
+  const maxPicks = g.waveDraft.level !== undefined ? DRAFT_MODIFIER_IDS.length : DRAFT_MAX_PICKS
+  const after = applyDraftPick(before, pick, maxPicks)
   if (pick && after.length > before.length) {
     /* Разово догоняем последствия, которые в кампании применяются на старте. */
     if (pick === "dense_armor") {
@@ -498,6 +511,12 @@ export function pickWaveDraft(g: Game, pick: CampaignModifierId | null): boolean
   g.waveDraft = null
   if (g.paddle) g.paddle.vx = 0
   if (g.input) g.input.pointerX = null
+  if (g.endlessPendingLevelUps && g.endlessPendingLevelUps > 0) {
+    g.endlessPendingLevelUps--
+    const nextLevel = (g.endlessXp?.level ?? 1) - g.endlessPendingLevelUps
+    openLevelUpDraft(g, nextLevel)
+    return after.length > before.length
+  }
   g.sfx?.setUnderwater?.(false)
   g.runSectorStartTime = g.time
   pushHud(g)

@@ -140,7 +140,10 @@ export interface PhysicsWorld {
   onPaddleBounce?(): void
   onClutchSave?(): void
   onCritHit?(): void
-  onBlockDestroyed?(): void
+  /** Блок разрушен (tier 1..3). */
+  onBlockDestroyed?(tier?: number): void
+  /** Блоку нанесён урон dmg (для начисления опыта биогеля в T-073). */
+  onBlockDamage?(dmg: number, block: Block): void
   /** Испытание «Цепной мастер»: каскад цепной хрупкости сработал (аргумент — число задетых блоков). */
   onChainDetonation?(affected: number): void
   /** Испытание «Взломщик брони»: снято N единиц брони блока. */

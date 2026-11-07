@@ -42,22 +42,24 @@ export function WaveDraftModal({ data, onPick }: WaveDraftModalProps) {
       <div className="hud-chip flex w-full max-w-2xl flex-col border border-purple-500/50 bg-abyss/95 p-4 shadow-[0_0_40px_rgba(168,85,247,0.25)] sm:p-6">
         <div className="flex items-center justify-between border-b border-purple-500/30 pb-3">
           <div>
-            <div className="hud-label text-purple-300">СФЕРА-1080 // АДАПТАЦИЯ АРЕНЫ</div>
+            <div className="hud-label text-purple-300">
+              {data.level ? "ВЫЖИВАНИЕ В БЕЗДНЕ // СИНТЕЗ" : "СФЕРА-1080 // АДАПТАЦИЯ АРЕНЫ"}
+            </div>
             <h2
               id="wave-draft-title"
               className="font-display text-xl tracking-wider text-foam sm:text-2xl"
             >
-              🧬 МУТАТОР ВОЛНЫ {data.wave}
+              {data.title ?? `🧬 МУТАТОР ВОЛНЫ ${data.wave}`}
             </h2>
           </div>
           <span className="rounded border border-purple-500/40 bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-purple-200">
-            {data.taken.length}/{DRAFT_MAX_PICKS}
+            {data.level ? `УР. ${data.level}` : `${data.taken.length}/${DRAFT_MAX_PICKS}`}
           </span>
         </div>
 
         <p className="mt-2.5 text-xs text-foam/70 sm:text-sm">
-          Арена подстроилась под вас. Возьмите одно изменение правил — оно останется до конца
-          забега. Очки и рекорды бесконечного режима не меняются.
+          {data.subtitle ??
+            "Арена подстроилась под вас. Возьмите одно изменение правил — оно останется до конца забега. Очки и рекорды бесконечного режима не меняются."}
         </p>
 
         {takenTitles.length > 0 && (
@@ -105,9 +107,11 @@ export function WaveDraftModal({ data, onPick }: WaveDraftModalProps) {
 
         <div className="mt-4 flex items-center justify-between border-t border-purple-500/20 pt-3">
           <span className="text-[11px] text-foam/50">
-            {data.remainingPicks > 0
-              ? `Ещё выборов впереди: ${data.remainingPicks}`
-              : "Это последний выбор в забеге"}
+            {data.level
+              ? `Синтез мутаций // Уровень ${data.level}`
+              : data.remainingPicks > 0
+                ? `Ещё выборов впереди: ${data.remainingPicks}`
+                : "Это последний выбор в забеге"}
           </span>
           <button
             type="button"

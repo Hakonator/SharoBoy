@@ -54,4 +54,25 @@ describe("WaveDraftModal (T-056)", () => {
     const html = renderToStaticMarkup(<WaveDraftModal data={draftData} onPick={() => {}} />)
     expect(html).toContain("Очки и рекорды бесконечного режима не меняются")
   })
+
+  it("рендерит Level Up заголовок и бейдж уровня в режиме синтеза (T-073)", () => {
+    const html = renderToStaticMarkup(
+      <WaveDraftModal
+        data={{
+          wave: 3,
+          options: ["dense_armor", "boss_fury", "hyper_speed"],
+          taken: ["no_powers"],
+          remainingPicks: 999,
+          title: "🧬 СИНТЕЗ МУТАЦИЙ // УРОВЕНЬ 4",
+          level: 4,
+        }}
+        onPick={() => {}}
+      />
+    )
+
+    expect(html).toContain("ВЫЖИВАНИЕ В БЕЗДНЕ // СИНТЕЗ")
+    expect(html).toContain("🧬 СИНТЕЗ МУТАЦИЙ // УРОВЕНЬ 4")
+    expect(html).toContain("УР. 4")
+    expect(html).toContain("Синтез мутаций // Уровень 4")
+  })
 })
