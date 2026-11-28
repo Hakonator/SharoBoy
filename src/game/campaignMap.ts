@@ -192,10 +192,9 @@ export function visibleFrom(
 
 /**
  * Узлы, доступные для перехода прямо сейчас (ровно 1 шаг от текущей позиции игрока).
- * Включает:
- * 1. Исходящие коридоры (вперед или в боковые карманы).
- * 2. Входящие/обратные коридоры в уже исследованные узлы (свободный возврат / backtracking).
- * 3. Внутриярусные переходы (коридоры между отсеками одного яруса).
+ * Все коридоры станции открыты в обе стороны — включает исходящие коридоры,
+ * возвраты в пройденные узлы (backtracking), переходы на ответвления с других
+ * сходящихся направлений и внутриярусные коридоры.
  */
 export function navigableFrom(
   map: CampaignMap,
@@ -214,33 +213,20 @@ export function navigableFrom(
 
 /**
  * Доступен ли узел targetId для перехода из текущей позиции playerId.
- * Поддерживает свободный возврат назад (backtracking) по уже пройденным секторам.
+ * Коридоры станции двусторонние: можно переходить по любому ребру графа
+ * как вперёд вправо, так и обратно влево (в том числе в непосещённые узлы,
+ * сходящиеся в текущий узел с другого направления).
  */
 export function isAdjacent(
   map: CampaignMap,
   playerId: number,
   targetId: number,
-  visited?: number[]
+  _visited?: number[]
 ): boolean {
   if (playerId === targetId) return false
-
-  // Прямое исходящее ребро (вперед или в боковой карман)
-  const hasOutgoing = map.edges.some((e) => e.from === playerId && e.to === targetId)
-  if (hasOutgoing) return true
-
-  // Обратное ребро (возврат назад по исследованным коридорам)
-  const hasIncoming = map.edges.some((e) => e.to === playerId && e.from === targetId)
-  if (hasIncoming) {
-    if (visited === undefined) return true
-    if (visited.includes(targetId)) return true
-
-    // Внутриярусные переходы между отсеками одного яруса открыты в обе стороны
-    const pNode = nodeById(map, playerId)
-    const tNode = nodeById(map, targetId)
-    if (pNode && tNode && pNode.tier === tNode.tier) return true
-  }
-
-  return false
+  return map.edges.some(
+    (e) => (e.from === playerId && e.to === targetId) || (e.to === playerId && e.from === targetId)
+  )
 }
 
 /**

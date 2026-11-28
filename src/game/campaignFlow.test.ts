@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { EVENT_MAX_BACK_TIERS, type CampaignMap, type CampaignNode } from "./campaignMap"
+import {
+  EVENT_MAX_BACK_TIERS,
+  isAdjacent,
+  type CampaignMap,
+  type CampaignNode,
+} from "./campaignMap"
 import { makeEnv } from "./campaignFlow.helpers"
 import { nodeSpecFor } from "./game/campaignFlow"
 import { launch, loseLife } from "./game/runFlow"
@@ -123,6 +128,89 @@ describe("сквозной цикл кампании по карте", () => {
     g.destroy()
   })
 
+  it("после перехода вправо в узел схождения позволяет перейти в непосещённый узел с другого направления", () => {
+    const { g, step, hudLog } = makeEnv()
+    g.startGame()
+    step(2)
+    expect(g.phase).toBe("map")
+
+    const raw = g as unknown as {
+      campaign: CampaignMap
+      campaignPlayerId: number
+      campaignVisited: number[]
+      campaignVisible: number[]
+      bossSys: { clear: () => void }
+      transition: number
+      bannerTimer: number
+      countdown: number
+      minibosses: unknown[]
+      powers: unknown[]
+    }
+
+    // Ставим детерминированную карту с развилкой 0 -> (1, 2) и схождением (1, 2) -> 3
+    raw.campaign = {
+      seed: 99,
+      tiers: 4,
+      startId: 0,
+      bossId: 4,
+      nodes: [
+        { id: 0, tier: 0, x: 0.1, y: 0.5, isBoss: false, isEvent: false, name: "СТАРТ" },
+        { id: 1, tier: 1, x: 0.4, y: 0.3, isBoss: false, isEvent: false, name: "ВЕРХ" },
+        { id: 2, tier: 1, x: 0.4, y: 0.7, isBoss: false, isEvent: false, name: "НИЗ" },
+        { id: 3, tier: 2, x: 0.7, y: 0.5, isBoss: false, isEvent: false, name: "СТЫК" },
+        { id: 4, tier: 3, x: 0.9, y: 0.5, isBoss: true, isEvent: false, name: "БОСС" },
+      ],
+      edges: [
+        { from: 0, to: 1 },
+        { from: 0, to: 2 },
+        { from: 1, to: 3 },
+        { from: 2, to: 3 },
+        { from: 3, to: 4 },
+      ],
+    }
+    raw.campaignPlayerId = 0
+    raw.campaignVisited = [0]
+
+    const clearBattle = () => {
+      step(3)
+      g.blocks.length = 0
+      raw.bossSys.clear()
+      raw.transition = 0
+      raw.bannerTimer = 0
+      raw.countdown = 0
+      raw.minibosses.length = 0
+      raw.powers.length = 0
+      step(3)
+      if (g.intermediateScore) {
+        g.continueFromIntermediateScore()
+      }
+    }
+
+    // Идём 0 -> 1 -> 3
+    g.enterMapNode(1)
+    clearBattle()
+    expect(g.phase).toBe("map")
+
+    g.enterMapNode(3)
+    clearBattle()
+    expect(g.phase).toBe("map")
+    expect(raw.campaignPlayerId).toBe(3)
+    expect(raw.campaignVisited).not.toContain(2)
+
+    // Из узла 3 должен быть доступен узел 2 (с другого направления 2 -> 3)
+    const view = hudLog[hudLog.length - 1].map
+    expect(view?.navigable).toContain(2)
+
+    g.enterMapNode(2)
+    step(2)
+    expect(raw.campaignPlayerId).toBe(2)
+    expect(g.phase).toBe("playing")
+    clearBattle()
+    expect(g.phase).toBe("map")
+    expect(raw.campaignVisited).toContain(2)
+    g.destroy()
+  })
+
   it("клик по соседнему узлу запускает бой, зачистка возвращает на карту, босс даёт победу", () => {
     const { g, step, hudLog } = makeEnv()
     g.startGame()
@@ -130,12 +218,7 @@ describe("сквозной цикл кампании по карте", () => {
     expect(g.phase).toBe("map")
 
     const raw = g as unknown as {
-      campaign: {
-        nodes: CampaignNode[]
-        edges: { from: number; to: number }[]
-        bossId: number
-        startId: number
-      }
+      campaign: CampaignMap
       campaignPlayerId: number
       campaignVisited: number[]
       campaignVisible: number[]
@@ -155,11 +238,16 @@ describe("сквозной цикл кампании по карте", () => {
       if (guard++ > 150) throw new Error("не дошли до босса за разумное число шагов")
 
       const from = raw.campaignPlayerId
+      const fromTier = map.nodes.find((n) => n.id === from)?.tier ?? 0
       const outs = map.edges.filter((e) => e.from === from).map((e) => e.to)
       expect(outs.length, "у не-боссового узла обязан быть путь вперёд").toBeGreaterThan(0)
+      const forwardOuts = outs.filter(
+        (id) => (map.nodes.find((n) => n.id === id)?.tier ?? 0) > fromTier
+      )
+      const pool = forwardOuts.length ? forwardOuts : outs
       // боевые узлы предпочтительнее: узлы-события не продвигают по ярусам,
       // а магазины открывают лавку
-      const unvisitedOuts = outs.filter((id) => !raw.campaignVisited.includes(id))
+      const unvisitedOuts = pool.filter((id) => !raw.campaignVisited.includes(id))
       const battleOuts = unvisitedOuts.filter((id) => {
         const n = map.nodes.find((node) => node.id === id)!
         return !n.isEvent && !n.isShop
@@ -168,13 +256,13 @@ describe("сквозной цикл кампании по карте", () => {
         ? battleOuts[0]
         : unvisitedOuts.length
           ? unvisitedOuts[0]
-          : outs[0]
+          : pool[0]
       const target = map.nodes.find((n) => n.id === targetId)!
       expect(target).toBeTruthy()
 
       // несоседний узел игнорируется (позиция игрока не меняется)
       const far = map.nodes.find(
-        (n) => n.id !== from && !outs.includes(n.id) && !raw.campaignVisited.includes(n.id)
+        (n) => n.id !== from && !isAdjacent(map, from, n.id, raw.campaignVisited)
       )
       if (far) {
         g.enterMapNode(far.id)
@@ -182,8 +270,14 @@ describe("сквозной цикл кампании по карте", () => {
         expect(g.phase).toBe("map")
       }
 
+      const wasVisited = raw.campaignVisited.includes(targetId)
       g.enterMapNode(targetId)
       expect(g.phase === "map" || g.phase === "playing").toBe(true)
+
+      if (wasVisited && g.phase === "map") {
+        if (target.isShop) g.closeCampaignShop()
+        continue
+      }
 
       if (target.isShop) {
         expect(g.phase).toBe("map")

@@ -157,15 +157,22 @@ export function MapScreen({
   useEffect(() => {
     if (!view) return
     const playerId = view.playerId
-    if (prevPlayerIdRef.current !== null && prevPlayerIdRef.current !== playerId) {
-      const prevNode = view.nodes.find((n) => n.id === prevPlayerIdRef.current)
+    const prevId = prevPlayerIdRef.current
+    prevPlayerIdRef.current = playerId
+    if (prevId !== null && prevId !== playerId) {
+      const prevNode = view.nodes.find((n) => n.id === prevId)
       const currNode = view.nodes.find((n) => n.id === playerId)
       if (prevNode && currNode) {
+        const isEdgeStep = view.edges.some(
+          (e) =>
+            (e.from === prevNode.id && e.to === currNode.id) ||
+            (e.to === prevNode.id && e.from === currNode.id)
+        )
         const dx = currNode.x - prevNode.x
         const dy = currNode.y - prevNode.y
         const dist = Math.hypot(dx, dy)
-        // Телепорт: если прыжок назад (currNode.tier < prevNode.tier) или скачок через несколько ярусов
-        const isTeleport = currNode.tier < prevNode.tier || dist > 0.08
+        // Телепорт: если прыжок совершён вне прямых коридоров (например, событие-телепорт)
+        const isTeleport = !isEdgeStep && (currNode.tier < prevNode.tier || dist > 0.08)
         if (isTeleport) {
           setIsTeleporting(true)
           const timer = setTimeout(() => setIsTeleporting(false), 1200)
@@ -173,7 +180,6 @@ export function MapScreen({
         }
       }
     }
-    prevPlayerIdRef.current = playerId
   }, [view])
 
   // Эффективный узел для отображения рамки и камеры: во время перемещения
@@ -470,7 +476,7 @@ export function MapScreen({
               const a = byId.get(e.from)
               const b = byId.get(e.to)
               if (!a || !b) return null
-              const active = view.playerId === e.from
+              const active = view.playerId === e.from || view.playerId === e.to
               const isSideBranch =
                 a.isSidePocket ||
                 b.isSidePocket ||

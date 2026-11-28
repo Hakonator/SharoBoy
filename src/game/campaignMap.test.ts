@@ -146,9 +146,44 @@ describe("generateCampaignMap", () => {
       expect(navT1).toContain(map.startId)
       expect(isAdjacent(map, t1Target, map.startId, visited)).toBe(true)
 
-      // Но если старт не был бы посещён, обратный переход запрещён
-      expect(isAdjacent(map, t1Target, map.startId, [t1Target])).toBe(false)
+      // Коридоры двусторонние: даже в непосещённый узел с входящим ребром можно перейти
+      expect(isAdjacent(map, t1Target, map.startId, [t1Target])).toBe(true)
+
+      // Несоединённый узел (например, на 2 яруса дальше) не является соседним
+      const t3Node = map.nodes.find((n) => n.tier === 3)
+      if (t3Node) {
+        expect(isAdjacent(map, map.startId, t3Node.id, [map.startId])).toBe(false)
+      }
     }
+  })
+
+  it("позволяет возвращаться с узла схождения в непосещённые узлы другого направления", () => {
+    const customMap: CampaignMap = {
+      seed: 1,
+      tiers: 3,
+      startId: 0,
+      bossId: 3,
+      nodes: [
+        { id: 0, tier: 0, x: 0.1, y: 0.5, isBoss: false, isEvent: false, name: "СТАРТ" },
+        { id: 1, tier: 1, x: 0.5, y: 0.3, isBoss: false, isEvent: false, name: "ВЕРХ" },
+        { id: 2, tier: 1, x: 0.5, y: 0.7, isBoss: false, isEvent: false, name: "НИЗ" },
+        { id: 3, tier: 2, x: 0.9, y: 0.5, isBoss: true, isEvent: false, name: "БОСС" },
+      ],
+      edges: [
+        { from: 0, to: 1 },
+        { from: 0, to: 2 },
+        { from: 1, to: 3 },
+        { from: 2, to: 3 },
+      ],
+    }
+
+    // Игрок прошёл 0 -> 1 -> 3 (узел 2 не посещён, но соединён с 3 с другого направления)
+    const visited = [0, 1, 3]
+    const nav = navigableFrom(customMap, 3, visited)
+    expect(nav).toContain(1)
+    expect(nav).toContain(2)
+    expect(isAdjacent(customMap, 3, 2, visited)).toBe(true)
+    expect(isAdjacent(customMap, 3, 0, visited)).toBe(false)
   })
 
   it("разные сиды дают разные раскладки", () => {
