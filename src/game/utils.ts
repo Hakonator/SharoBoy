@@ -34,6 +34,14 @@ export function lsSet(key: string, value: string) {
   }
 }
 
+export function lsRemove(key: string) {
+  try {
+    getStorage()?.removeItem(key)
+  } catch {
+    /* нет доступа к хранилищу */
+  }
+}
+
 /** Детерминированный ГПСЧ (mulberry32) — для волн бесконечного режима. */
 export function mulberry32(a: number) {
   return function () {

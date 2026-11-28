@@ -9,6 +9,12 @@ import { createEndlessXpState } from "../endlessXp"
 
 import { applyTrack } from "./audioControls"
 import { startCampaignMap } from "./campaignFlow"
+import {
+  clearCampaignSave,
+  isCampaignActive,
+  restoreCampaignState,
+  saveCampaignState,
+} from "./campaignSave"
 import { pushHud, saveTop, setBanner } from "./hudSync"
 import { buildBossRushStage, buildWave, serveBall, BOSS_RUSH_SEQUENCE } from "./levelBuild"
 import { applyUpgrades, addCoins } from "./progress"
@@ -18,6 +24,7 @@ import { resetRun } from "./runFlow"
 export function startGame(g: Game, modifiers?: CampaignModifierId[]) {
   g.sfx.ensure()
   g.sfx.ui()
+  clearCampaignSave()
   g.mode = "campaign"
   g.wave = 0
   g.waveSpec = null
@@ -27,6 +34,11 @@ export function startGame(g: Game, modifiers?: CampaignModifierId[]) {
     g.lives = 1
   }
   startCampaignMap(g)
+}
+
+/** Восстанавливает сохранённую незавершённую кампанию при возврате из меню или после перезагрузки. */
+export function resumeCampaign(g: Game): boolean {
+  return restoreCampaignState(g)
 }
 
 /** Старт ежедневного испытания (Daily Run): единый суточный сид, фиксированные мутаторы. */
@@ -229,12 +241,17 @@ export function advanceCustomPlaylist(g: Game): boolean {
 export function toMenu(g: Game) {
   g.sfx.ui()
   g.input.releaseLock()
-  if (g.mode !== "custom") saveTop(g)
-  if ((g.mode === "campaign" || g.mode === "daily") && g.crystalsRunTotal > 0) {
-    const mult = g.campaignRelics.relicConverter ? 1.5 : 1.0
-    const earnedCoins = Math.round(g.crystalsRunTotal * mult)
-    if (earnedCoins > 0) {
-      addCoins(g, earnedCoins)
+  const suspendingCampaign = isCampaignActive(g)
+  if (suspendingCampaign) {
+    saveCampaignState(g)
+  } else {
+    if (g.mode !== "custom") saveTop(g)
+    if (g.mode === "daily" && g.crystalsRunTotal > 0) {
+      const mult = g.campaignRelics.relicConverter ? 1.5 : 1.0
+      const earnedCoins = Math.round(g.crystalsRunTotal * mult)
+      if (earnedCoins > 0) {
+        addCoins(g, earnedCoins)
+      }
     }
   }
   g.crystals = 0
@@ -310,6 +327,7 @@ export function togglePause(g: Game) {
     g.input.releaseLock()
     g.sfx.setUnderwater(true)
     g.sfx.ui()
+    saveCampaignState(g)
   } else if (g.phase === "paused") {
     g.phase = "playing"
     g.countdown = 3

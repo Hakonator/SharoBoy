@@ -1,4 +1,5 @@
 import type { Game } from "./game"
+import { saveCampaignState } from "./game/campaignSave"
 import { pushHud } from "./game/hudSync"
 import { addCoins } from "./game/progress"
 import type { CampaignEventData } from "./types"
@@ -772,5 +773,6 @@ export function chooseCampaignEventChoice(g: Game, choiceIndex: number) {
 
   g.sfx.ensure()
   g.sfx.power()
+  saveCampaignState(g)
   pushHud(g)
 }

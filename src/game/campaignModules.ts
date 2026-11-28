@@ -1,4 +1,5 @@
 import type { Game } from "./game"
+import { saveCampaignState } from "./game/campaignSave"
 import { addCoins } from "./game/progress"
 import { pushHud } from "./game/hudSync"
 
@@ -195,6 +196,7 @@ export function awardCampaignModule(
   g.banner = `МОДУЛЬ: ${selected.name.toUpperCase()} УСТАНОВЛЕН!`
   g.bannerTimer = 3.5
 
+  saveCampaignState(g)
   pushHud(g)
   return selected
 }

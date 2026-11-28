@@ -134,6 +134,16 @@ export type PaddleShapeKind = "flat" | "convex" | "concave"
 
 export type GameMode = "campaign" | "endless" | "custom" | "daily" | "boss_rush"
 
+/** Сводка сохранённой незавершённой кампании для отображения в главном меню. */
+export interface SavedCampaignSummary {
+  nodeName: string
+  tier: number
+  tiers: number
+  lives: number
+  score: number
+  crystals: number
+}
+
 export interface HudData {
   phase: Phase
   score: number
@@ -249,6 +259,8 @@ export interface HudData {
   unlockedBlueprints?: readonly StationBlueprintId[]
   /** Модальное окно/попап обнаружения нового модуля челнока (T-081). */
   discoveredModuleModal?: DiscoveredModuleData | null
+  /** Сводка сохранённой незавершённой кампании (для продолжения из меню). */
+  savedCampaign?: SavedCampaignSummary | null
 }
 
 export interface CampaignShopItem {

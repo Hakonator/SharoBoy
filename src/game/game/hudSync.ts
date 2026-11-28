@@ -10,6 +10,7 @@ import { getActiveModuleIds } from "../campaignModules"
 import { getActiveSynergies, SYNERGIES_META } from "../synergies"
 
 import { currentMapView } from "./campaignFlow"
+import { getSavedCampaignSummary } from "./campaignSave"
 import { levelDisplayName } from "./levelBuild"
 
 export function saveTop(g: Game) {
@@ -180,6 +181,7 @@ export function pushHud(g: Game) {
     unlockedClasses: g.unlockedClasses,
     unlockedBlueprints: g.unlockedBlueprints,
     discoveredModuleModal: g.discoveredModuleModal,
+    savedCampaign: g.phase === "menu" ? getSavedCampaignSummary() : null,
     activeSynergies: getActiveSynergies(g),
     top: g.top,
     topEndless: g.topEndless,

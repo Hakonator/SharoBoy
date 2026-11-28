@@ -17,6 +17,7 @@ export const ACCOUNT_STORAGE_KEYS = [
   "sharoboy-nick",
   "sharoboy-liked-community-maps",
   "sharoboy-cosmetics",
+  "sharoboy-campaign-save",
 ] as const
 
 /** Безопасная очистка данных аккаунта из localStorage. */

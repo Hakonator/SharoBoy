@@ -39,6 +39,7 @@ import { hasBlueprint } from "../campaignBlueprints"
 
 import { applyTrack } from "./audioControls"
 import { enterMapView } from "./campaignFlow"
+import { clearCampaignSave, saveCampaignState } from "./campaignSave"
 import { pushHud, saveTop, setBanner } from "./hudSync"
 import { buildLevel, buildWave, serveBall, BOSS_RUSH_SEQUENCE } from "./levelBuild"
 import { advanceCustomPlaylist, advanceBossRush } from "./modes"
@@ -316,6 +317,7 @@ export function onLevelCleared(g: Game) {
         }
         g.crystalsRunTotal = 0
         addMetaCrystals(g, 150)
+        clearCampaignSave()
         g.input.releaseLock()
         applyTrack(g)
         g.sfx.win()
@@ -794,6 +796,7 @@ export function showIntermediateScore(
   g.projectiles = []
   g.powers = []
   g.boomQueue = []
+  saveCampaignState(g)
   pushHud(g)
 }
 
@@ -884,6 +887,7 @@ export function loseLife(g: Game) {
         size: 26,
       })
       serveBall(g)
+      saveCampaignState(g)
       pushHud(g)
       return
     }
@@ -899,6 +903,9 @@ export function loseLife(g: Game) {
         addCoins(g, earnedCoins)
       }
       g.crystalsRunTotal = 0
+      if (g.mode === "campaign") {
+        clearCampaignSave()
+      }
     }
     g.phase = "over"
     g.input.releaseLock()
@@ -949,6 +956,7 @@ export function loseLife(g: Game) {
     })
   }
   serveBall(g)
+  saveCampaignState(g)
   pushHud(g)
 }
 

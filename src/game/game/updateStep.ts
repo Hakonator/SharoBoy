@@ -9,6 +9,7 @@ import { stepEndlessEnergyBuffer, tryTriggerOrbitalArmadaSave } from "../endless
 import { stepEndlessMilestones } from "../endlessEscalation"
 
 import { pushHud, syncEffectsHud } from "./hudSync"
+import { isCampaignActive, saveCampaignState } from "./campaignSave"
 import { applyFishWake, updateMouthBubbles } from "./minibossFx"
 import { updateMinibosses } from "./minibossRuntime"
 import { stepBlock } from "./blockMotion"
@@ -265,6 +266,16 @@ export function update(g: Game, dt: number) {
   updateMouthBubbles(g, dt)
   applyFishWake(g, dt)
   updateMinibosses(g, dt)
+
+  if (
+    isCampaignActive(g) &&
+    g.phase === "playing" &&
+    !g.intermediateScore &&
+    g.time - g.lastCampaignAutosaveAt >= 2
+  ) {
+    g.lastCampaignAutosaveAt = g.time
+    saveCampaignState(g)
+  }
 
   if (
     isLevelCleared &&

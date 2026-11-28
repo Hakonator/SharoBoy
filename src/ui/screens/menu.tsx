@@ -40,6 +40,7 @@ export function MenuScreen({
   onPeriod,
   onScreen,
   onCampaign,
+  onNewCampaign,
   onDaily,
   onEndless,
   onBossRush,
@@ -79,6 +80,7 @@ export function MenuScreen({
   onPeriod: (p: LeadPeriod) => void
   onScreen: (s: ScreenFilter) => void
   onCampaign: () => void
+  onNewCampaign?: () => void
   onDaily: () => void
   onEndless: () => void
   onBossRush?: () => void
@@ -175,12 +177,31 @@ export function MenuScreen({
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 sm:gap-3">
-            <button
-              className="btn-arcade px-4 py-2.5 text-sm sm:px-7 sm:py-3.5 sm:text-lg"
-              onClick={onCampaign}
-            >
-              Кампания
-            </button>
+            {hud.savedCampaign ? (
+              <>
+                <button
+                  className="btn-arcade px-4 py-2.5 text-sm sm:px-7 sm:py-3.5 sm:text-lg"
+                  onClick={onCampaign}
+                  title={`Ярус ${hud.savedCampaign.tier + 1}/${hud.savedCampaign.tiers} • ${hud.savedCampaign.nodeName} • ❤️ ${hud.savedCampaign.lives} • 💎 ${hud.savedCampaign.crystals}`}
+                >
+                  Продолжить кампанию
+                </button>
+                <button
+                  className="btn-ghost px-3 py-2.5 font-display text-xs sm:px-4 sm:py-3.5 sm:text-sm"
+                  onClick={onNewCampaign ?? onCampaign}
+                  type="button"
+                >
+                  Новая кампания
+                </button>
+              </>
+            ) : (
+              <button
+                className="btn-arcade px-4 py-2.5 text-sm sm:px-7 sm:py-3.5 sm:text-lg"
+                onClick={onCampaign}
+              >
+                Кампания
+              </button>
+            )}
             <button
               className="btn-ghost px-3 py-2.5 font-display text-xs sm:px-5 sm:py-3.5 sm:text-base border-cyan-neon/40 text-cyan-neon hover:border-cyan-neon hover:bg-cyan-neon/10"
               onClick={onDaily}

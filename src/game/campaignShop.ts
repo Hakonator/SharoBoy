@@ -1,5 +1,6 @@
 import type { Game } from "./game"
 import { mulberry32 } from "./utils"
+import { saveCampaignState } from "./game/campaignSave"
 import { pushHud } from "./game/hudSync"
 import type { CampaignShopItem, CampaignShopState } from "./types"
 import { RELIC_ID_TO_KEY, type CampaignRelicId } from "./campaignRelics"
@@ -342,6 +343,7 @@ export function buyCampaignShopItem(g: Game, itemId: string): boolean {
 
   g.sfx.ensure()
   g.sfx.power()
+  saveCampaignState(g)
   pushHud(g)
   return true
 }
@@ -349,5 +351,6 @@ export function buyCampaignShopItem(g: Game, itemId: string): boolean {
 /** Закрытие окна магазина */
 export function closeCampaignShop(g: Game) {
   g.campaignShop = null
+  saveCampaignState(g)
   pushHud(g)
 }

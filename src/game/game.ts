@@ -97,6 +97,7 @@ import {
 } from "./game/lifecycle"
 import {
   startGame,
+  resumeCampaign,
   startDaily,
   startEndless,
   startBossRush,
@@ -106,6 +107,7 @@ import {
   toMenu,
   togglePause,
 } from "./game/modes"
+import { clearCampaignSave, saveCampaignState } from "./game/campaignSave"
 import {
   startLevelBattle,
   enterMapNode,
@@ -454,6 +456,8 @@ export class Game {
   settings: GameSettings = loadSettings()
   tacticalModules: TacticalModulesSettings = loadTacticalModules()
   unsubSettings?: () => void
+  unsubCampaignLifecycle?: () => void
+  lastCampaignAutosaveAt = 0
 
   constructor(canvas: HTMLCanvasElement, onHud: (h: HudData) => void, nick?: string) {
     this.canvas = canvas
@@ -516,6 +520,9 @@ export class Game {
   }
   startGame(modifiers?: CampaignModifierId[]) {
     startGame(this, modifiers)
+  }
+  resumeCampaign(): boolean {
+    return resumeCampaign(this)
   }
   startDaily(date = new Date()) {
     startDaily(this, date)
@@ -600,6 +607,7 @@ export class Game {
   }
   dismissDiscoveredModuleModal() {
     this.discoveredModuleModal = null
+    saveCampaignState(this)
     pushHud(this)
   }
   setTacticalModule(key: keyof TacticalModulesSettings, val: boolean) {
@@ -638,6 +646,7 @@ export class Game {
     const multiplied = Math.round(n * crystalMultiplier)
     this.crystals += multiplied
     this.crystalsRunTotal += multiplied
+    saveCampaignState(this)
     pushHud(this)
   }
   enterNextNodeOnAction() {
@@ -681,6 +690,7 @@ export class Game {
     this.nick = ""
     applyUpgrades(this)
     saveProgress(this)
+    clearCampaignSave()
     clearAccountStorage()
     pushHud(this)
   }
@@ -712,6 +722,7 @@ export class Game {
     this.intermediateScoreContinue = null
     this.sfx.ui()
     action?.()
+    saveCampaignState(this)
     pushHud(this)
   }
   /** Выбор мутатора в черновике бесконечного режима (T-056); null — пропустить. */

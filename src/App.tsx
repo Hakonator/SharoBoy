@@ -263,7 +263,11 @@ export default function App() {
             onNickChange={handleNickChange}
             onPeriod={leaderboard.setPeriod}
             onScreen={leaderboard.setScreen}
-            onCampaign={() => setShowModifiersModal(true)}
+            onCampaign={() => {
+              if (hud.savedCampaign && g()?.resumeCampaign()) return
+              setShowModifiersModal(true)
+            }}
+            onNewCampaign={() => setShowModifiersModal(true)}
             onDaily={() => setShowDailyModal(true)}
             onEndless={() => g()?.startEndless()}
             onBossRush={() => g()?.startBossRush()}

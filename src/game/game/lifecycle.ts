@@ -6,6 +6,7 @@ import type { ScoreEntry } from "../types"
 
 import { toggleMusic, toggleMute } from "./audioControls"
 import { enterNextNodeOnAction } from "./campaignFlow"
+import { saveCampaignState } from "./campaignSave"
 import {
   debugDamageUp,
   debugSkipLevel,
@@ -15,7 +16,7 @@ import {
   toggleSlowMotion,
 } from "./debug"
 import { pushHud } from "./hudSync"
-import { startGame, togglePause } from "./modes"
+import { resumeCampaign, startGame, togglePause } from "./modes"
 import { paddleBottomOffset } from "./paddleControl"
 import { paddleLaunchAngle, paddleShape } from "./paddleControl"
 import { realignOnOrientationChange } from "./rotateLayout"
@@ -24,6 +25,20 @@ import { launch } from "./runFlow"
 export function attach(g: Game) {
   g.handleResize()
   window.addEventListener("resize", g.handleResize)
+  const persistCampaign = () => saveCampaignState(g)
+  const onVisibilityChange = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      saveCampaignState(g)
+    }
+  }
+  window.addEventListener("beforeunload", persistCampaign)
+  window.addEventListener("pagehide", persistCampaign)
+  document.addEventListener("visibilitychange", onVisibilityChange)
+  g.unsubCampaignLifecycle = () => {
+    window.removeEventListener("beforeunload", persistCampaign)
+    window.removeEventListener("pagehide", persistCampaign)
+    document.removeEventListener("visibilitychange", onVisibilityChange)
+  }
   g.input.attach()
   for (let i = 0; i < 26; i++) {
     g.bubbles.push({
@@ -47,9 +62,12 @@ export function setNick(g: Game, nick: string) {
 }
 
 export function destroy(g: Game) {
+  saveCampaignState(g)
   g.destroyed = true
   cancelAnimationFrame(g.raf)
   window.removeEventListener("resize", g.handleResize)
+  g.unsubCampaignLifecycle?.()
+  g.unsubCampaignLifecycle = undefined
   g.input.destroy()
   // Движок уничтожен (например, пересоздание в dev-режиме) — музыка не должна
   // остаться играть «вторым» экземпляром.
@@ -141,7 +159,9 @@ export function createInput(g: Game, canvas: HTMLCanvasElement): InputController
       g.phase === "playing" && !g.intermediateScore && !g.campaignEventData && !g.waveDraft,
     primaryAction: () => {
       if (g.intermediateScore || g.campaignEventData || g.waveDraft) return
-      if (g.phase === "menu" || g.phase === "over" || g.phase === "won") startGame(g)
+      if (g.phase === "menu") {
+        if (!resumeCampaign(g)) startGame(g)
+      } else if (g.phase === "over" || g.phase === "won") startGame(g)
       else if (g.phase === "playing") {
         if (g.balls.some((ball) => ball.stuck)) launch(g)
         else g.input.keys.space = true

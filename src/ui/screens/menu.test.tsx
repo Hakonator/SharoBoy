@@ -304,4 +304,33 @@ describe("MenuDebug: выбор минибосса в отладке", () => {
       expect(html).toContain("Босс-раш")
     })
   })
+
+  describe("сохранённая кампания в меню", () => {
+    it("показывает кнопки продолжения и новой кампании при наличии сохранения", () => {
+      const html = renderToStaticMarkup(
+        <MenuScreen
+          {...menuProps}
+          hud={{
+            ...hud,
+            savedCampaign: {
+              nodeName: "РИФ-2",
+              tier: 4,
+              tiers: 30,
+              lives: 3,
+              score: 1200,
+              crystals: 45,
+            },
+          }}
+        />
+      )
+      expect(html).toContain("Продолжить кампанию")
+      expect(html).toContain("Новая кампания")
+    })
+
+    it("показывает обычную кнопку Кампания без сохранения", () => {
+      const html = renderMenu()
+      expect(html).toContain(">Кампания<")
+      expect(html).not.toContain("Продолжить кампанию")
+    })
+  })
 })

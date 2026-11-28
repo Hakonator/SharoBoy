@@ -21,6 +21,7 @@ import { SHUTTLE_CLASSES, SHUTTLE_CLASSES_MAP } from "../campaignClasses"
 import { buildDuoBossArena } from "../bossDuo"
 
 import { applyTrack } from "./audioControls"
+import { saveCampaignState } from "./campaignSave"
 import { pushHud, setBanner } from "./hudSync"
 import {
   buildBossLevel,
@@ -134,6 +135,7 @@ export function startCampaignMap(g: Game) {
   enterMapView(g)
   g.sfx.ui()
   applyTrack(g)
+  saveCampaignState(g)
   pushHud(g)
 }
 
@@ -160,6 +162,7 @@ export function enterMapView(g: Game) {
   g.activeSpec = null
   g.activeChallenge = null
   applyTrack(g)
+  saveCampaignState(g)
   pushHud(g)
 }
 
@@ -210,6 +213,7 @@ export function checkAndTriggerStoryTerminal(g: Game, node: CampaignNode): boole
   g.phase = "map"
   applyTrack(g)
   g.sfx.terminalLog()
+  saveCampaignState(g)
   pushHud(g)
   return true
 }
@@ -238,6 +242,7 @@ export function enterMapNode(g: Game, id: number) {
       g.sfx.power()
     }
     g.phase = "map"
+    saveCampaignState(g)
     pushHud(g)
     return
   }
@@ -258,6 +263,7 @@ export function enterMapNode(g: Game, id: number) {
     g.campaignShop = openCampaignShop(g, node.id, node.name, node.tier)
     g.phase = "map"
     g.sfx.power()
+    saveCampaignState(g)
     pushHud(g)
     return
   }
@@ -292,6 +298,7 @@ export function resolveCampaignEvent(g: Game, node: CampaignNode) {
       g.phase = "map"
       applyTrack(g)
       g.sfx.terminalLog()
+      saveCampaignState(g)
       pushHud(g)
       return
     }
@@ -300,6 +307,7 @@ export function resolveCampaignEvent(g: Game, node: CampaignNode) {
     g.campaignVisible = visibleFrom(g.campaign, node.id, g.campaignVisited)
     g.phase = "map"
     applyTrack(g)
+    saveCampaignState(g)
     pushHud(g)
     return
   }
@@ -321,6 +329,7 @@ export function resolveCampaignEvent(g: Game, node: CampaignNode) {
   } else {
     g.sfx.power()
   }
+  saveCampaignState(g)
   pushHud(g)
 }
 
@@ -349,17 +358,20 @@ export function dismissCampaignEvent(g: Game) {
   }
 
   if (g.phase !== "map" || !g.campaign) {
+    saveCampaignState(g)
     pushHud(g)
     return
   }
   if (target < 0) {
     // Игрок остался на текущем узле (результат выбора в событии)
     g.campaignVisible = visibleFrom(g.campaign, g.campaignPlayerId, g.campaignVisited)
+    saveCampaignState(g)
     pushHud(g)
     return
   }
   const node = nodeById(g.campaign, target)
   if (!node || node.isEvent || node.isShop) {
+    saveCampaignState(g)
     pushHud(g)
     return
   }
@@ -551,6 +563,7 @@ export function launchNodeBattle(g: Game, label: string) {
   g.phase = "playing"
   applyTrack(g)
   setBanner(g, label)
+  saveCampaignState(g)
   pushHud(g)
 }
 
